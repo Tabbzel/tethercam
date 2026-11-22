@@ -36,7 +36,7 @@ For OBS, Streamlabs, Teams, Zoom and browser setup, see [STREAMING.md](STREAMING
 
 1. Install **Apple Devices** from the Microsoft Store and open it once.
 2. Download `Tethercam-<version>-x64.msi` from the
-   [latest release](https://github.com/kshitizwagle/tethercam/releases/latest) and run it.
+   [latest release](https://github.com/duhbinci/tethercam/releases/latest) and run it.
    It needs administrator rights once: it registers the camera with Windows.
 3. Tethercam starts in the tray (notification area). It starts automatically when you sign in.
 
@@ -49,11 +49,11 @@ keeps the app updated:
    [official Windows installation guide](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows).
    Follow its iTunes and iCloud prerequisites as well as Tethercam's USB-driver requirement.
 2. In AltStore on the iPhone: **Browse → Sources → +** and add
-   `https://raw.githubusercontent.com/kshitizwagle/tethercam/main/altstore/source.json`
+   `https://raw.githubusercontent.com/duhbinci/tethercam/main/altstore/source.json`
 3. Open the Tethercam source and tap **Get** / **Install**.
 
 Without AltStore: download `Tethercam-unsigned.ipa` from the
-[latest release](https://github.com/kshitizwagle/tethercam/releases/latest) and install it with
+[latest release](https://github.com/duhbinci/tethercam/releases/latest) and install it with
 Sideloadly.
 
 > With a free Apple ID, sideloaded apps stop opening after 7 days until they're refreshed. AltStore

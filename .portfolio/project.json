@@ -19,8 +19,8 @@
     { "src": "screenshots/windows-app.png", "alt": "The Tethercam window on Windows showing a live 1080p test pattern with lens, mirror, rotate and quality controls", "caption": "The Windows app: live preview with Camera-app-style controls." }
   ],
   "links": [
-    { "label": "Download", "url": "https://github.com/kshitizwagle/tethercam/releases/latest", "primary": true },
-    { "label": "User guide", "url": "https://github.com/kshitizwagle/tethercam/blob/main/docs/USER_GUIDE.md" },
-    { "label": "Source", "url": "https://github.com/kshitizwagle/tethercam" }
+    { "label": "Download", "url": "https://github.com/duhbinci/tethercam/releases/latest", "primary": true },
+    { "label": "User guide", "url": "https://github.com/duhbinci/tethercam/blob/main/docs/USER_GUIDE.md" },
+    { "label": "Source", "url": "https://github.com/duhbinci/tethercam" }
   ]
 }

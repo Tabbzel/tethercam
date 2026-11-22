@@ -25,7 +25,7 @@ iPhone; "admin" = needs the camera registered machine-wide (elevated install).
 - [x] Product, tech spec, design, protocol and plan docs written
 - [x] `windows/` CMake project builds `tcam_common`, `tethercam-agent`, `tethercam-vcam`, tests
 - [x] `ios/` XcodeGen project builds the app and test target (macOS CI, 5 Swift tests pass)
-- [x] CI builds both on every push (github.com/kshitizwagle/tethercam)
+- [x] CI builds both on every push (github.com/duhbinci/tethercam)
 
 ## M1: Risk spikes
 **Goal:** answer the questions that could change the architecture (R1–R3, Q1–Q2).

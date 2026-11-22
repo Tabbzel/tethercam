@@ -17,15 +17,15 @@ and the Camera app can use. No account, no watermark, no overlays: plug in the c
 
 1. **PC:** install [Apple Devices](https://apps.microsoft.com/detail/9np83lwlpz9k) from the Microsoft
    Store, then the latest `Tethercam-<version>-x64.msi` from
-   [Releases](https://github.com/kshitizwagle/tethercam/releases/latest).
+   [Releases](https://github.com/duhbinci/tethercam/releases/latest).
 2. **iPhone:** in AltStore add the source
-   `https://raw.githubusercontent.com/kshitizwagle/tethercam/main/altstore/source.json` and install
+   `https://raw.githubusercontent.com/duhbinci/tethercam/main/altstore/source.json` and install
    Tethercam (or sideload `Tethercam-unsigned.ipa` from the release).
 3. Plug in the iPhone, tap **Trust**, open Tethercam, and choose
    **Tethercam (Windows Virtual Camera)** in your app.
 
 **Linux (beta):** install `v4l2loopback-dkms` and `usbmuxd`, then the `.deb` for your Ubuntu release or
-the `.rpm` for Fedora from [Releases](https://github.com/kshitizwagle/tethercam/releases/latest), and
+the `.rpm` for Fedora from [Releases](https://github.com/duhbinci/tethercam/releases/latest), and
 pick **Tethercam** in your app. See [the user guide](docs/USER_GUIDE.md#linux).
 
 Full instructions: **[User guide](docs/USER_GUIDE.md)**. Streaming and call apps:

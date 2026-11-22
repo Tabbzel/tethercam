@@ -3,7 +3,7 @@
 #   systemctl --user disable --now tethercam-agent
 [Unit]
 Description=Tethercam (iPhone webcam over USB)
-Documentation=https://github.com/kshitizwagle/tethercam/blob/main/docs/USER_GUIDE.md
+Documentation=https://github.com/duhbinci/tethercam/blob/main/docs/USER_GUIDE.md
 PartOf=graphical-session.target
 After=graphical-session.target
 

@@ -49,11 +49,11 @@ configure_file(${PKG}/prerm.sh ${CMAKE_CURRENT_BINARY_DIR}/deb/prerm COPYONLY)
 
 set(CPACK_PACKAGE_NAME tethercam)
 set(CPACK_PACKAGE_VENDOR "Tethercam contributors")
-set(CPACK_PACKAGE_CONTACT "Tethercam <https://github.com/kshitizwagle/tethercam/issues>")
+set(CPACK_PACKAGE_CONTACT "Tethercam <https://github.com/duhbinci/tethercam/issues>")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Use an iPhone as a webcam over USB")
 set(CPACK_PACKAGE_DESCRIPTION "Tethercam streams an iPhone camera over USB at full resolution and exposes it as a
 v4l2loopback webcam for browsers, Zoom, OBS and other apps. Video only, wired only, no overlays.")
-set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/kshitizwagle/tethercam")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/duhbinci/tethercam")
 set(CPACK_PACKAGE_INSTALL_DIRECTORY /usr)
 set(CPACK_PACKAGING_INSTALL_PREFIX /usr)
 set(CPACK_RESOURCE_FILE_LICENSE ${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE)

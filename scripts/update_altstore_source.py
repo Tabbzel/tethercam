@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "altstore", "source.json")
-REPO = os.environ.get("GITHUB_REPOSITORY", "kshitizwagle/tethercam")
+REPO = os.environ.get("GITHUB_REPOSITORY", "duhbinci/tethercam")
 
 
 def ipa_info(path):
