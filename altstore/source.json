@@ -25,6 +25,15 @@
       },
       "versions": [
         {
+          "version": "0.1.19",
+          "buildVersion": "29",
+          "date": "2026-11-22T10:51:17Z",
+          "localizedDescription": "Tethercam v0.1.19",
+          "downloadURL": "https://github.com/duhbinci/tethercam/releases/download/v0.1.19/Tethercam-unsigned.ipa",
+          "size": 304747,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "0.1.18",
           "buildVersion": "28",
           "date": "2026-11-02T07:01:24Z",
