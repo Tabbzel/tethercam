@@ -4,6 +4,12 @@ name: ios-ipa
 # (macos-latest jobs stayed queued without a runner). Same steps as ios.yml.
 
 on:
+  push:
+    branches: [cinematic]
+    paths:
+      - ".github/workflows/ios-ipa.yml"
+      - "ios/**"
+      - "docs/protocol-vectors/**"
   workflow_dispatch:
     inputs:
       version:
@@ -47,7 +53,7 @@ jobs:
       - name: Build unsigned IPA for sideloading
         working-directory: ios
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ inputs.version || '0.1.21' }}
         run: |
           xcodebuild -project Tethercam.xcodeproj -scheme Tethercam -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build \
