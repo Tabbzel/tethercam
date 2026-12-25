@@ -190,8 +190,8 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         let wants4K = Int(width) * Int(height) > 1920 * 1080
         let target = wants4K ? 3840 : 1920
         return candidates.min { a, b in
-            let da = CMFormatDescriptionGetDimensions(a.formatDescription)
-            let db = CMFormatDescriptionGetDimensions(b.formatDescription)
+            let da = CMVideoFormatDescriptionGetDimensions(a.formatDescription)
+            let db = CMVideoFormatDescriptionGetDimensions(b.formatDescription)
             return abs(Int(da.width) - target) < abs(Int(db.width) - target)
         }
     }
