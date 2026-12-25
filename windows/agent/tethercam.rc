@@ -23,12 +23,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Tethercam contributors — Mono edition"
             VALUE "FileDescription", "Tethercam Mono — iPhone camera over USB"
-            VALUE "FileVersion", "0.1.21.0"
+            VALUE "FileVersion", "0.1.22.0"
             VALUE "InternalName", "tethercam-agent"
             VALUE "LegalCopyright", "GPL-3.0. Based on Tethercam."
             VALUE "OriginalFilename", "tethercam-agent.exe"
             VALUE "ProductName", "Tethercam Mono"
-            VALUE "ProductVersion", "0.1.21"
+            VALUE "ProductVersion", "0.1.22"
         END
     END
     BLOCK "VarFileInfo"

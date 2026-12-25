@@ -753,11 +753,15 @@ void Engine::RunSession(Link& link) {
                 else if (changed) log::Info("paired with {} for Wi-Fi ({}:{})", wp->name, wp->address, wp->port);
                 if (changed) Notify();
             } else if (auto cn = std::get_if<proto::Cinematic>(&m)) {
+                log::Info("device cinematic: supported={} enabled={} range={}..{} default={} current={}", cn->supported,
+                          cn->enabled, cn->min_aperture_x100, cn->max_aperture_x100, cn->default_aperture_x100,
+                          cn->current_aperture_x100);
                 bool changed = false;
                 {
                     std::lock_guard lock(mu_);
-                    const bool supported = cn->supported != 0 && cn->min_aperture_x100 > 0 &&
-                                           cn->max_aperture_x100 > cn->min_aperture_x100;
+                    // The device's supported flag is authoritative: it knows whether the selected lens can
+                    // capture Cinematic video. The aperture range is only filled once Cinematic has been on.
+                    const bool supported = cn->supported != 0;
                     changed = snap_.cinematic_supported != supported;
                     snap_.cinematic_supported = supported;
                     snap_.cinematic_min_aperture_x100 = supported ? cn->min_aperture_x100 : 0;

@@ -5,7 +5,7 @@ Tethercam Mono is a modified edition of **Tethercam**:
 - Upstream: <https://github.com/kshitizwagle/tethercam> (releases are also published under <https://github.com/duhbinci/tethercam>)
 - Upstream commit used as the base: `534c7a21efc07ad66834837ae50f93f056fac778` (v0.1.19-era tree)
 - License: GNU General Public License v3.0 (see `LICENSE`)
-- iPhone companion binary: `dist/iphone/Tethercam-unsigned.ipa` is an unsigned build of this edition's iOS sources (0.1.21, with Cinematic Video), built with Xcode in GitHub Actions from the fork <https://github.com/Tabbzel/tethercam> (branch `cinematic`).
+- iPhone companion binary: `dist/iphone/Tethercam-unsigned.ipa` is an unsigned build of this edition's iOS sources (0.1.22, with Cinematic Video), built with Xcode in GitHub Actions from the fork <https://github.com/Tabbzel/tethercam> (branch `cinematic`).
 
 The original Tethercam is an independent, clean-room project built on public Apple and Microsoft APIs. This edition is not affiliated with Apple, Reincubate (Camo), or the upstream authors.
 

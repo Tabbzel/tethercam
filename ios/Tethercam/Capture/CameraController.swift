@@ -257,13 +257,18 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         var format: AVCaptureDevice.Format?
         var wantCinematic = false
         var range: (min: Float, max: Float, def: Float)?
-        if #available(iOS 26.0, *), cinematic, let cinema = cinematicDevices[cameraId] {
-            if let f = Self.bestCinematicFormat(device: cinema, width: width, height: height) {
-                device = cinema
-                format = f
-                wantCinematic = true
-                let lo = f.minSimulatedAperture, hi = f.maxSimulatedAperture
-                if lo > 0, hi > lo { range = (lo, hi, f.defaultSimulatedAperture > 0 ? f.defaultSimulatedAperture : lo) }
+        if #available(iOS 26.0, *), let cinema = cinematicDevices[cameraId],
+           let f = Self.bestCinematicFormat(device: cinema, width: width, height: height) {
+            // The aperture range comes from the Cinematic format and is reported even while
+            // Cinematic is off, so the PC can show its toggle and offer the right range.
+            let lo = f.minSimulatedAperture, hi = f.maxSimulatedAperture
+            if lo > 0, hi > lo {
+                range = (lo, hi, f.defaultSimulatedAperture > 0 ? f.defaultSimulatedAperture : lo)
+                if cinematic {
+                    device = cinema
+                    format = f
+                    wantCinematic = true
+                }
             }
         }
         if format == nil {
@@ -335,7 +340,7 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
                 session.commitConfiguration()
             }
         }
-        cinematicSupported = cinematicDevices[cameraId] != nil
+        cinematicSupported = cinematicDevices[cameraId] != nil && range != nil
         cinematicActive = active
         cinematicAperture = active ? applied : 0
         cinematicMinAperture = range?.min ?? 0
