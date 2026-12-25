@@ -1,15 +1,14 @@
 name: ios-ipa
 
-# Fork-only helper: builds the unsigned IPA on an explicitly pinned macOS image
-# (macos-latest jobs stayed queued without a runner). Same steps as ios.yml.
+# Fork-only helper: builds the unsigned IPA on several macOS images at once because
+# GitHub-hosted macOS runners are often not acquired (15-minute queue, then cancelled).
+# Same build steps as ios.yml.
 
 on:
   push:
     branches: [cinematic]
     paths:
       - ".github/workflows/ios-ipa.yml"
-      - "ios/**"
-      - "docs/protocol-vectors/**"
   workflow_dispatch:
     inputs:
       version:
@@ -22,7 +21,11 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - name: Show Xcode and SDKs
@@ -70,5 +73,5 @@ jobs:
           ls -l Tethercam-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: tethercam-ios
+          name: tethercam-ios-${{ matrix.runner }}
           path: ios/Tethercam-unsigned.ipa
