@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cwchar>
 #include <format>
 #include <initializer_list>
 #include <utility>
@@ -64,6 +65,15 @@ std::wstring LensText(const proto::Camera& c) {
         last = c.lens == proto::Lens::UltraWide ? L"0.5×" : c.lens == proto::Lens::Telephoto ? L"2×" : L"1×";
     if (last.rfind(L"0.", 0) == 0) last = last.substr(1);
     return last;
+}
+
+// Numeric camera-app zoom from the lens label (".5×" → 0.5, "1×" → 1, "1.5×" → 1.5), used to order
+// the lens pills from ultra wide to tele / zoom.
+double ZoomFactor(const proto::Camera& c) {
+    const std::wstring text = LensText(c);
+    wchar_t* end = nullptr;
+    const double zoom = std::wcstod(text.c_str(), &end);
+    return end != text.c_str() && zoom > 0 ? zoom : 999;
 }
 
 struct OfflineCopy {
@@ -354,10 +364,7 @@ void PreviewWindow::Layout(const Snapshot& s, float w, float h) {
     if (current && current->position == proto::Position::Back)
         for (const auto& c : s.cameras)
             if (c.position == proto::Position::Back) lenses.push_back(&c);
-    auto order = [](const proto::Camera* c) {
-        return c->lens == proto::Lens::UltraWide ? 0 : c->lens == proto::Lens::Wide ? 1 : 2;
-    };
-    std::sort(lenses.begin(), lenses.end(), [&](auto* a, auto* b) { return order(a) < order(b); });
+    std::stable_sort(lenses.begin(), lenses.end(), [](auto* a, auto* b) { return ZoomFactor(*a) < ZoomFactor(*b); });
     if (lenses.size() > 1) {
         has_capsule_ = true;
         const float pill_w = 70, gap = 4, pad = 4;

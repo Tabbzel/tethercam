@@ -518,9 +518,14 @@ void Engine::RunSession(Link& link) {
         for (const auto& c : snap_.cameras)
             if (snap_.selected_camera == c.camera_id) pick = &c;
         if (!pick && !snap_.cameras.empty()) {
-            // Default: the back wide camera, else the first one.
-            for (const auto& c : snap_.cameras)
-                if (c.lens == proto::Lens::Wide && c.position == proto::Position::Back) pick = &c;
+            // Default: the back wide (1×) camera, else the first one. Extra zoom choices (1.5×, 2×)
+            // are listed after it and share its lens type, so take the first match.
+            for (const auto& c : snap_.cameras) {
+                if (c.lens == proto::Lens::Wide && c.position == proto::Position::Back) {
+                    pick = &c;
+                    break;
+                }
+            }
             if (!pick) pick = &snap_.cameras.front();
             snap_.selected_camera = pick->camera_id;
         }

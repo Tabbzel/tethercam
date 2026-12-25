@@ -7,7 +7,7 @@
 param(
     [string]$Wix = "wix",
     [string]$Configuration = "Release",
-    [string]$Version = "0.1.22"
+    [string]$Version = "0.1.23"
 )
 $ErrorActionPreference = "Stop"
 $repo = Resolve-Path "$PSScriptRoot\..\.."

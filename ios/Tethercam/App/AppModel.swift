@@ -84,11 +84,21 @@ final class AppModel: ObservableObject {
     var current: CameraInfo? { cameras.first { $0.id == selectedCamera } }
     var isFront: Bool { current?.position == .front }
 
-    /// Lenses on the side in use, ordered like the Camera app (0.5×, 1×, tele).
+    /// Lenses and zoom choices on the side in use, ordered like the Camera app (0.5×, 1×, 1.5×, 2×).
     var lensChoices: [CameraInfo] {
         guard let side = current?.position, side == .back else { return [] }
-        let order: [Lens: Int] = [.ultraWide: 0, .wide: 1, .telephoto: 2]
-        return cameras.filter { $0.position == side }.sorted { (order[$0.lens] ?? 9) < (order[$1.lens] ?? 9) }
+        return cameras.filter { $0.position == side }.sorted { zoomFactor($0) < zoomFactor($1) }
+    }
+
+    /// Camera-app zoom factor from the label ("Back Wide 1.5×" → 1.5), by lens type when it has none.
+    private func zoomFactor(_ c: CameraInfo) -> Double {
+        let last = c.label.split(separator: " ").last.map(String.init) ?? ""
+        if last.hasSuffix("\u{00D7}"), let value = Double(last.dropLast()) { return value }
+        switch c.lens {
+        case .ultraWide: return 0.5
+        case .wide: return 1
+        default: return 2
+        }
     }
 
     /// "0.5", "1×", "5" style text; the selected lens shows the × like the Camera app.

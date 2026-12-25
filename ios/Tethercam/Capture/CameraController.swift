@@ -11,6 +11,8 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private let output = AVCaptureVideoDataOutput()
     private var input: AVCaptureDeviceInput?
     private var devices: [UInt8: AVCaptureDevice] = [:]
+    /// Camera-app zoom factor for the extra back zoom choices (1.5×, 2×); absent means 1×.
+    private var zoomFactors: [UInt8: CGFloat] = [:]
     /// Cinematic-capable camera for each lens id (the physical lens itself, or the back virtual
     /// camera / front TrueDepth camera when only those report Cinematic formats; iOS 26+).
     private var cinematicDevices: [UInt8: AVCaptureDevice] = [:]
@@ -118,6 +120,22 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
                                       label: name, formats: formats))
             id += 1
         }
+        // Extra zoom choices on the back wide camera, like the Camera app's 1.5× and 2×: digital
+        // zoom on the wide lens. Offered when there is no telephoto lens to provide them.
+        let hasTelephoto = cameras.contains { $0.position == .back && $0.lens == .telephoto }
+        if !hasTelephoto, let wide = cameras.first(where: { $0.position == .back && $0.lens == .wide }),
+           let wideDevice = devices[wide.id] {
+            for factor in [CGFloat(1.5), 2] {
+                devices[id] = wideDevice
+                zoomFactors[id] = factor
+                if let cinema = Self.cinematicDevice(for: wideDevice, position: .back, lens: .wide) {
+                    cinematicDevices[id] = cinema
+                }
+                cameras.append(CameraInfo(id: id, position: .back, lens: .wide,
+                                          label: "Back Wide " + Self.zoomText(Double(factor)), formats: wide.formats))
+                id += 1
+            }
+        }
     }
 
     /// Zoom factors as the Camera app shows them (wide = 1×), from the multi-camera switch-over points.
@@ -145,6 +163,15 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         let rounded = (factor * 10).rounded() / 10
         let text = rounded == rounded.rounded() ? String(Int(rounded)) : String(format: "%.1f", rounded)
         return text + "\u{00D7}"
+    }
+
+    /// Zoom base for a virtual back camera: its videoZoomFactor is relative to the widest lens,
+    /// so a camera-app factor of 1× equals the first switch-over point (2.0 on Dual Wide/Triple).
+    static func widestZoomBase(of device: AVCaptureDevice) -> CGFloat {
+        guard let widest = device.constituentDevices.first,
+              widest.deviceType == .builtInUltraWideCamera,
+              let handoff = device.virtualDeviceSwitchOverVideoZoomFactors.first else { return 1 }
+        return CGFloat(truncating: handoff)
     }
 
     /// The camera that captures Cinematic Video for a lens: the lens itself if one of its formats
@@ -253,6 +280,7 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private func configure(cameraId: UInt8, width: UInt16, height: UInt16, fps: UInt16, cinematic: Bool, aperture: Float) -> Bool {
         let physical = devices[cameraId] ?? devices.values.first
         guard let physical else { return false }
+        let zoom = zoomFactors[cameraId] ?? 1
         var device = physical
         var format: AVCaptureDevice.Format?
         var wantCinematic = false
@@ -313,6 +341,10 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
                 device.focusMode = .continuousAutoFocus
             }
             if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
+            // Digital zoom of the 1.5× / 2× back lens choices (and reset to 1× on the plain wide lens).
+            if !wantCinematic {
+                device.videoZoomFactor = min(max(zoom, 1), device.activeFormat.videoMaxZoomFactor)
+            }
             device.unlockForConfiguration()
         } catch {
             session.commitConfiguration()
@@ -334,6 +366,19 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
                 // simulatedAperture must be set before capture starts and inside the format's range.
                 applied = min(max(aperture > 0 ? aperture : range.def, range.min), range.max)
                 input.simulatedAperture = applied
+                // The virtual camera's zoom factor is relative to its widest lens (the ultra-wide),
+                // so convert the camera-app factor and stay inside the Cinematic zoom range.
+                if let format {
+                    let lo = max(CGFloat(1), format.videoMinZoomFactorForCinematicVideo)
+                    let hi = format.videoMaxZoomFactorForCinematicVideo
+                    var target = zoom * Self.widestZoomBase(of: device)
+                    if hi >= lo { target = min(max(target, lo), hi) }
+                    do {
+                        try device.lockForConfiguration()
+                        device.videoZoomFactor = target
+                        device.unlockForConfiguration()
+                    } catch {}
+                }
             } else if input.isCinematicVideoCaptureEnabled {
                 session.beginConfiguration()
                 input.isCinematicVideoCaptureEnabled = false
