@@ -4,14 +4,14 @@
   registers the virtual camera with the agent (install switch), and starts the agent at login.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Tethercam"
-           Manufacturer="Tethercam contributors"
+  <Package Name="Tethercam Mono"
+           Manufacturer="Tethercam contributors — Mono edition"
            Version="$(var.Version)"
            UpgradeCode="3F0C1C7A-5C55-4B8A-9F0E-6A2D7C1B9E41"
            Scope="perMachine"
            Compressed="yes">
-    <SummaryInformation Description="Use your iPhone as a webcam over USB" />
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Tethercam is already installed." />
+    <SummaryInformation Description="Tethercam Mono: iPhone camera on Windows 11 over USB" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Tethercam is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="TethercamIcon" SourceFile="$(var.RepoDir)\windows\agent\tethercam.ico" />
     <Property Id="ARPPRODUCTICON" Value="TethercamIcon" />
@@ -26,24 +26,32 @@
             Message="Tethercam needs 64-bit Windows 11 (build 22000 or later)." />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="Tethercam" />
+      <Directory Id="INSTALLFOLDER" Name="Tethercam Mono" />
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+    <StandardDirectory Id="StartupFolder" />
 
     <ComponentGroup Id="Core" Directory="INSTALLFOLDER">
       <Component Id="Agent" Guid="6E7B5B1D-2C1B-4D3A-9B44-1E2A3F0D7C11">
         <File Id="AgentExe" Source="$(var.BinDir)\tethercam-agent.exe" KeyPath="yes">
-          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Tethercam"
-                    Description="iPhone webcam over USB" WorkingDirectory="INSTALLFOLDER" Advertise="yes"
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Tethercam Mono"
+                    Description="Камера iPhone на Windows 11 по USB" WorkingDirectory="INSTALLFOLDER"
                     Icon="TethercamIcon" />
+          <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Tethercam Mono"
+                    Description="Камера iPhone на Windows 11 по USB" WorkingDirectory="INSTALLFOLDER"
+                    Icon="TethercamIcon" />
+          <!-- Autostart as a Startup-folder shortcut: AV suites commonly block MSI writes to the
+               Run key and fail the whole install. -->
+          <Shortcut Id="StartupShortcut" Directory="StartupFolder" Name="Tethercam Mono"
+                    Description="Запуск Tethercam Mono в трее при входе в Windows" Arguments="--tray-only"
+                    WorkingDirectory="INSTALLFOLDER" Icon="TethercamIcon" />
         </File>
-        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="Tethercam"
-                       Type="string" Value="&quot;[INSTALLFOLDER]tethercam-agent.exe&quot;" />
       </Component>
       <Component Id="VirtualCamera" Guid="0B9D1E6C-7A4F-4C55-8E2B-5D3C9A1F2E77">
         <File Id="VcamDll" Source="$(var.BinDir)\tethercam-vcam.dll" KeyPath="yes" />
         <RegistryKey Root="HKLM" Key="Software\Classes\CLSID\{9C8F9375-C87A-46A7-8BFD-552ED47E75BA}">
-          <RegistryValue Type="string" Value="Tethercam Virtual Camera" />
+          <RegistryValue Type="string" Value="Tethercam Mono Virtual Camera" />
           <RegistryKey Key="InprocServer32">
             <RegistryValue Type="string" Value="[#VcamDll]" />
             <RegistryValue Name="ThreadingModel" Type="string" Value="Both" />

@@ -7,7 +7,7 @@
 param(
     [string]$Wix = "wix",
     [string]$Configuration = "Release",
-    [string]$Version = "0.1.0"
+    [string]$Version = "0.1.21"
 )
 $ErrorActionPreference = "Stop"
 $repo = Resolve-Path "$PSScriptRoot\..\.."
@@ -17,7 +17,7 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item (Join-Path $build "agent\$Configuration\tethercam-agent.exe") $stage -Force
 Copy-Item (Join-Path $build "vcam\$Configuration\tethercam-vcam.dll") $stage -Force
 
-$out = Join-Path $build "Tethercam-$Version-x64.msi"
+$out = Join-Path $build "TethercamMono-$Version-x64.msi"
 $wixParts = $Wix -split " ", 2
 $cmdArgs = @()
 if ($wixParts.Count -gt 1) { $cmdArgs += $wixParts[1] }

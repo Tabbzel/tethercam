@@ -1,78 +1,139 @@
-# Tethercam
+# Tethercam Mono
 
-**Use your iPhone as a webcam on Windows 11 or Linux, over a USB cable, at up to 4K. Free and open source.**
+Камера iPhone 15 на Windows 11 по кабелю USB‑C. Тёмный монохромный интерфейс без скруглений: видео занимает всё окно, элементы управления плавают поверх картинки и плавно скрываются через 3 секунды бездействия мыши. У окна, кнопок, переключателей, всплывающего меню и значка приложения прямые углы.
 
-**[Project page →](https://kshitizwagle.com.np/projects/tethercam)**
+Приложение выросло из открытого проекта [Tethercam](https://github.com/kshitizwagle/tethercam) (GPL‑3.0). Транспорт по USB, аппаратное кодирование H.264 на iPhone, аппаратное декодирование на ПК и виртуальная камера для Zoom / Teams / OBS взяты из него. Этот репозиторий добавляет новый полноэкранный интерфейс, русскую локализацию, монохромные иконки, установщик «Tethercam Mono» и нейтральную картинку симулятора вместо цветных полос.
 
-Tethercam turns an iPhone into a standard Windows webcam that Teams, Zoom, OBS, Streamlabs, browsers
-and the Camera app can use. No account, no watermark, no overlays: plug in the cable, open the app, pick
-**Tethercam (Windows Virtual Camera)**. Optionally, pair once over the cable and use it over Wi-Fi.
+## Что уже готово
 
-> **Status: beta.** Works end to end with a real iPhone 15 Pro Max: 1080p30/60 and 4K30 through the
-> Windows camera stack, ~100 ms glass-to-glass latency at 1080p30, hardware encode and decode. On Linux
-> the same iPhone pairs over USB and streams 1080p60 over Wi-Fi. See [MILESTONES.md](MILESTONES.md) for
-> what's still open.
+- `dist/TethercamMono-0.1.21-x64.msi` — установщик для Windows 11 x64 (нужны права администратора один раз).
+- `dist/iphone/Tethercam-unsigned.ipa` — приложение‑компаньон для iPhone (Tethercam 0.1.19, без подписи). Режим «Кино» требует сборки iPhone 0.1.21 — она появится после сборки iOS‑части.
+- Установщик ставит приложение в `Program Files`, добавляет ярлык **Tethercam Mono** на рабочий стол и в меню «Пуск», автозапуск в трее и виртуальную камеру **Tethercam (Windows Virtual Camera)**.
 
-## Get started
+## Что нужно
 
-1. **PC:** install [Apple Devices](https://apps.microsoft.com/detail/9np83lwlpz9k) from the Microsoft
-   Store, then the latest `Tethercam-<version>-x64.msi` from
-   [Releases](https://github.com/duhbinci/tethercam/releases/latest).
-2. **iPhone:** in AltStore add the source
-   `https://raw.githubusercontent.com/duhbinci/tethercam/main/altstore/source.json` and install
-   Tethercam (or sideload `Tethercam-unsigned.ipa` from the release).
-3. Plug in the iPhone, tap **Trust**, open Tethercam, and choose
-   **Tethercam (Windows Virtual Camera)** in your app.
-
-**Linux (beta):** install `v4l2loopback-dkms` and `usbmuxd`, then the `.deb` for your Ubuntu release or
-the `.rpm` for Fedora from [Releases](https://github.com/duhbinci/tethercam/releases/latest), and
-pick **Tethercam** in your app. See [the user guide](docs/USER_GUIDE.md#linux).
-
-Full instructions: **[User guide](docs/USER_GUIDE.md)**. Streaming and call apps:
-**[STREAMING.md](docs/STREAMING.md)**.
-
-## Features
-
-- Standard webcam formats from 640×480 to 3840×2160 at 30/60 fps, matched or scaled from the phone;
-  sustained 4K60 is still being validated (see [measurements](docs/perf.md))
-- All lenses: ultra wide, wide, telephoto, front; switch from the iPhone, the tray or the Tethercam window
-- Capture quality on both apps: Auto, 1080p30/60 or 4K30/60, synchronized and remembered per phone/PC
-- iPhone app styled like the Camera app; on Windows, a tray icon and a live Tethercam window with the same controls
-- Picture stays upright whichever way the phone is held; mirror and rotate on top
-- The phone camera only runs while something is using it; lens, mirror and quality are remembered
-- Outputs black (not a message) while offline, plus a local [status API](docs/STATUS_API.md) so stream
-  overlays can show their own "camera off" design
-- No internet traffic: USB by default; optional Wi-Fi only to PCs paired over the cable, encrypted end
-  to end (Noise, Monocypher). Verified with a real iPhone on Linux; Windows with a real phone still pending
-- Linux: a v4l2loopback camera for browsers, Zoom, OBS and others, VA-API hardware decode, tray icon,
-  the same status API (`.deb` for Ubuntu 24.04/26.04, `.rpm` for Fedora)
-
-## How it works
-
-```
-iPhone                                    Windows 11 PC
-┌──────────────────────┐   USB cable   ┌─────────────────────────┐     ┌────────────────────────┐
-│ Tethercam iOS app    │  (usbmuxd,    │ tethercam-agent.exe     │ shm │ tethercam-vcam.dll     │
-│ camera → H.264 (HW)  │──TCP tunnel──▶│ H.264 decode (HW) → NV12│────▶│ Windows 11 virtual     │──▶ Teams / Zoom /
-│ loopback :5321       │               │ tray, window, status API│     │ camera (Frame Server)  │    OBS / browser
-└──────────────────────┘               └─────────────────────────┘     └────────────────────────┘
-```
-
-## Documentation
-
-| Doc | For |
+| Что | Требование |
 |---|---|
-| [User guide](docs/USER_GUIDE.md) | Install, daily use, controls, settings, troubleshooting, FAQ |
-| [Streaming & apps](docs/STREAMING.md) | OBS, Streamlabs, Teams, Zoom, browsers; hiding the cam when offline |
-| [Status API](docs/STATUS_API.md) | `http://127.0.0.1:4790` for overlays and tools |
-| [Development](docs/DEVELOPMENT.md) | Building, tools, testing without an iPhone, CI and releases |
-| [Product](docs/PRODUCT.md) · [Tech spec](docs/TECH_SPEC.md) · [Design](docs/DESIGN.md) · [Protocol](docs/PROTOCOL.md) | Goals, architecture, internals, wire format |
-| [Performance](docs/perf.md) · [Compatibility](docs/compat.md) | Measurements and app checks |
-| [Plan](docs/PLAN.md) · [Milestones](MILESTONES.md) · [TODO](TODO.md) | Project status |
-| [Contributing](CONTRIBUTING.md) | Clean-room policy, code style |
+| ПК | Windows 11 x64 |
+| Драйвер Apple | Apple Devices из Microsoft Store (или iTunes). Нужен только для USB‑связи с iPhone |
+| iPhone | iPhone 15 с iOS 16 или новее |
+| Кабель | Кабель USB‑C, который передаёт данные (не только зарядку) |
+| Приложение на iPhone | Tethercam 0.1.19: установить через AltStore или Sideloadly (см. ниже) |
+|  |  |
 
-## License
+На этом компьютере служба **Apple Mobile Device Service** уже запущена, USB‑мост Apple работает. Если на другом ПК приложение покажет «Установите Apple Devices», нажмите белую кнопку в окне — откроется Microsoft Store.
 
-[GPL-3.0](LICENSE). Tethercam is an independent, clean-room project built on public Apple and
-Microsoft APIs. It is not affiliated with Apple, Reincubate (Camo) or any other webcam vendor.
-iPhone is a trademark of Apple Inc.
+## Установка
+
+### 1. Windows
+
+Запустите `dist/TethercamMono-0.1.21-x64.msi` и следуйте шагам мастера. Установщик попросит права администратора: они нужны, чтобы зарегистрировать виртуальную камеру в Windows.
+
+После установки приложение открывается ярлыком **Tethercam Mono** на рабочем столе или в меню «Пуск». При входе в Windows оно стартует в трее (без окна). Если окно закрыто кнопкой «×», запуск ярлыка снова открывает окно уже работающего приложения.
+
+### 2. iPhone
+
+Tethercam для iPhone нет в App Store, поэтому его нужно поставить один раз вручную. Есть два пути.
+
+**AltStore (удобнее для обновлений):**
+
+1. Установите AltServer на ПК и AltStore Classic на iPhone по официальной инструкции: <https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows>.
+2. На iPhone откройте AltStore → **Browse → Sources → +** и добавьте адрес:
+   `https://raw.githubusercontent.com/duhbinci/tethercam/main/altstore/source.json`
+3. Откройте источник Tethercam и нажмите **Get / Install**. Понадобится бесплатный Apple ID.
+
+**Sideloadly (без AltStore):**
+
+1. Скачайте Sideloadly с <https://sideloadly.io> и подключите iPhone кабелем к ПК.
+2. Перетащите в Sideloadly файл `dist/iphone/Tethercam-unsigned.ipa`, введите Apple ID и установите приложение на телефон.
+
+> С бесплатным Apple ID подпись живёт 7 дней. Потом приложение перестанет открываться, пока вы не обновите подпись: в AltStore нажмите **Refresh All** при подключённом кабеле (AltServer должен работать), в Sideloadly — подпишите IPA заново. Платный Apple Developer Account снимает это ограничение.
+
+### 3. Первое подключение
+
+1. Подключите iPhone 15 кабелем USB‑C к ноутбуку и разблокируйте его.
+2. Если iPhone спросит **«Доверять этому компьютеру?»**, нажмите **«Доверять»** и введите пароль.
+3. Откройте на iPhone приложение **Tethercam** и разрешите доступ к камере. Держите приложение на экране: iOS останавливает камеру, когда оно свёрнуто или телефон заблокирован.
+4. Запустите **Tethercam Mono** на ПК. В окне появится картинка с камеры iPhone.
+
+Чтобы использовать телефон как веб‑камеру в Zoom, Teams, Discord, OBS или браузере, выберите там камеру **Tethercam (Windows Virtual Camera)**.
+
+## Управление
+
+- **ЗЕРКАЛО** — отразить картинку по горизонтали.
+- **ПОВОРОТ** — повернуть картинку ещё на 90° (0 → 90 → 180 → 270°).
+- **0.5× / 1× / 2×** — переключение объективов задней камеры, которые есть на телефоне.
+- **КАЧЕСТВО** — выбрать захват: Авто, 1080p · 30 FPS, 1080p · 60 FPS, 4K · 30 FPS, 4K · 60 FPS. Недоступные для текущего объектива режимы показаны серым. В режиме «Авто» окно просит 1080p30, а видеоприложение — свой формат.
+- **КИНО** — включить режим «Кино» (Cinematic): размытие фона по глубине и автоматическое слежение фокуса за объектом. Кнопка видна, когда выбранный объектив телефона умеет снимать в этом режиме. Включённый режим снимает в 4K · 30 FPS (если качество «Авто») или в 1080p30 / 4K30 по выбранному качеству, но не выше 30 FPS. Рядом появляется ползунок **ДИАФРАГМА**: тяните его мышью, чтобы менять силу размытия от f/2.0 (сильнее) до f/16.0 (слабее); значение применяется, когда отпускаете кнопку мыши. Нужен iPhone с iOS 26+ и обновлённое приложение Tethercam для iPhone (0.1.21).
+- **СМЕНИТЬ** — переключить фронтальную и заднюю камеру.
+- Клавиши: `Q` или `F10` — меню качества, `M` — зеркало, `R` — поворот, `Esc` — закрыть меню.
+- Кнопка «×» скрывает окно в трей, приложение продолжает работать. Выход — через меню значка в трее → **Выход**.
+- Когда идёт видео, интерфейс исчезает через 3 секунды без движения мыши. Двиньте мышью, чтобы вернуть кнопки.
+
+## Про 4K, 60 FPS и задержку
+
+- Видео кодируется аппаратно на iPhone (H.264) и декодируется аппаратно на ПК (Media Foundation / GPU). По кабелю идёт поток примерно 12 Мбит/с для 1080p30, 20 Мбит/с для 1080p60, 40 Мбит/с для 4K30 и 70 Мбит/с для 4K60.
+- В замерах авторов Tethercam на iPhone 15 Pro Max задержка «от кадра до экрана» составляла около 100 мс на 1080p30. Это не «нулевая» задержка, но для веб‑камеры и созвонов этого достаточно.
+- 1080p30, 1080p60 и 4K30 работают стабильно. 4K60 зависит от нагрева телефона: в 30‑минутном тесте на iPhone 15 Pro Max поток сначала шёл около 50 FPS, а через ~18 минут телефон снизил его до 30 FPS. Для долгих трансляций выбирайте **1080p · 60 FPS** или **4K · 30 FPS**. При сильном нагреве приложение само снижает битрейт и частоту кадров.
+- У базового iPhone 15 порт USB‑C работает на скорости USB 2.0 (480 Мбит/с). Для указанных битрейтов этого хватает.
+
+## Проверка
+
+Что проверено на этом ПК:
+
+- Release‑сборка компилируется без ошибок; 62 автоматических теста проходят (`ctest -C Release`).
+- Окно и захват проверены с симулятором iPhone (`fakephone`) по TCP: 1080p30, 1080p60 и 4K30, переключение объективов, зеркало, поворот, смена камеры, меню качества и его анимация.
+- Проверено, что при 1080p60 приходит 60–61 FPS, а при 4K30 — кадры 3840×2160.
+- MSI установлен на этом ПК: приложение лежит в `Program Files\Tethercam Mono`, есть ярлык в «Пуске» и автозагрузка, виртуальная камера зарегистрирована. `vcamcheck` видит 10 форматов и читает кадры 1920×1080@30 с симулятора через виртуальную камеру (30.1 FPS, без пропусков).
+- Реальный iPhone определяется по USB (`tcprobe list` показывает 1 устройство), и окно показывает шаг «Откройте Tethercam на iPhone». Живое видео с реального iPhone здесь не проверено: приложение‑компаньон на телефоне не было запущено.
+
+## Если что‑то не работает
+
+- **«Установите Apple Devices»** — установите Apple Devices из Microsoft Store и откройте его один раз. Можно нажать кнопку в окне приложения.
+- **«Подключите iPhone»** при подключённом кабеле — разблокируйте телефон, переподключите кабель, нажмите «Доверять». Проверьте, что кабель передаёт данные.
+- **«Откройте Tethercam на iPhone»** — телефон виден, но приложение закрыто, свёрнуто или экран заблокирован. Откройте Tethercam и держите его на переднем плане.
+- **Чёрная картинка в Zoom / OBS** — телефон не транслирует. Проверьте статус в окне Tethercam Mono или в трее.
+- **Tethercam на iPhone не открывается** — истекла 7‑дневная подпись. Обновите приложение через AltStore / Sideloadly.
+- **Логи** — трей → «Открыть папку логов» (`%LOCALAPPDATA%\Tethercam\logs\agent.log`).
+
+## Сборка из исходников
+
+Нужны Visual Studio 2026 с компонентом Desktop C++ и Windows SDK 10.0.26100+, а также .NET для WiX.
+
+```powershell
+# из корня репозитория
+cd windows
+cmake --preset vs2026-x64 -DTETHERCAM_BUILD_VERSION=0.1.21
+cmake --build --preset release
+ctest --test-dir ..\build\vs2026-x64 -C Release --output-on-failure
+
+# установщик (один раз: dotnet tool install --global wix --version 5.0.2)
+powershell -ExecutionPolicy Bypass -File .\installer\build.ps1 -Wix "$env:USERPROFILE\.dotnet\tools\wix.exe" -Version 0.1.21
+```
+
+Готовый MSI появится в `build\vs2026-x64\TethercamMono-0.1.21-x64.msi`.
+
+Симулятор для проверки без телефона:
+
+```powershell
+build\vs2026-x64\tools\fakephone\Release\fakephone.exe --port 5321 --wifi-port 0
+build\vs2026-x64\agent\Release\tethercam-agent.exe --tcp 127.0.0.1:5321 --pairing-file "$env:TEMP\tcam-dev-pairing.bin"
+```
+
+## Структура
+
+| Папка | Что внутри |
+|---|---|
+| `windows/agent` | Приложение: движок, трей, окно предпросмотра (`preview.cpp`) |
+| `windows/vcam` | Виртуальная камера для Windows 11 |
+| `windows/media`, `common` | Декодер, протокол, USB‑клиент, общие функции |
+| `windows/tools/fakephone` | Симулятор iPhone для разработки |
+| `ios` | Исходники приложения iPhone из Tethercam (для сборки нужен Mac с Xcode) |
+| `dist` | Готовый MSI и IPA |
+| `docs` | Техническая документация протокола и архитектуры |
+
+## Лицензия и происхождение
+
+Проект распространяется по лицензии **GPL‑3.0** (см. `LICENSE`). Основа: Tethercam, автор kshitizwagle, коммит `534c7a21efc07ad66834837ae50f93f056fac778` (<https://github.com/kshitizwagle/tethercam>). Приложение для iPhone в `dist/iphone/Tethercam-unsigned.ipa` — официальная неподписанная сборка Tethercam 0.1.19 из того же проекта. Подробности изменений — в `NOTICE.md`.
+
+iPhone — товарный знак Apple Inc. Проект не связан с Apple.

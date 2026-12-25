@@ -22,10 +22,12 @@ uint8_t TypeOf(const Message& msg) {
                           [](const RequestKeyframe&) { return uint8_t(MsgType::RequestKeyframe); },
                           [](const SetOptions&) { return uint8_t(MsgType::SetOptions); },
                           [](const SetQuality&) { return uint8_t(MsgType::SetQuality); },
+                          [](const SetCinematic&) { return uint8_t(MsgType::SetCinematic); },
                           [](const VideoConfig&) { return uint8_t(MsgType::VideoConfig); },
                           [](const VideoFrame&) { return uint8_t(MsgType::VideoFrame); },
                           [](const Heartbeat&) { return uint8_t(MsgType::Heartbeat); },
                           [](const Status&) { return uint8_t(MsgType::Status); },
+                          [](const Cinematic&) { return uint8_t(MsgType::Cinematic); },
                           [](const Error&) { return uint8_t(MsgType::Error); },
                           [](const WifiPair&) { return uint8_t(MsgType::WifiPair); },
                           [](const WifiPaired&) { return uint8_t(MsgType::WifiPaired); },
@@ -62,6 +64,10 @@ void WritePayload(ByteWriter& w, const Message& msg) {
                    },
                    [&](const SetCamera& m) { w.U8(m.camera_id); },
                    [&](const SetQuality& m) { w.U8(uint8_t(m.quality)); },
+                   [&](const SetCinematic& m) {
+                       w.U8(m.enabled);
+                       w.U16(m.aperture_x100);
+                   },
                    [&](const SetFormat& m) {
                        w.U16(m.width);
                        w.U16(m.height);
@@ -98,6 +104,14 @@ void WritePayload(ByteWriter& w, const Message& msg) {
                        w.U32(m.actual_bitrate_kbps);
                        w.U16(m.actual_fps_x100);
                        w.U8(m.camera_id);
+                   },
+                   [&](const Cinematic& m) {
+                       w.U8(m.supported);
+                       w.U8(m.enabled);
+                       w.U16(m.min_aperture_x100);
+                       w.U16(m.max_aperture_x100);
+                       w.U16(m.default_aperture_x100);
+                       w.U16(m.current_aperture_x100);
                    },
                    [&](const Error& m) {
                        w.U16(uint16_t(m.code));
@@ -197,6 +211,13 @@ std::optional<Message> DecodePayload(uint8_t type, std::span<const uint8_t> payl
         out = m;
         break;
     }
+    case MsgType::SetCinematic: {
+        SetCinematic m;
+        m.enabled = r.U8();
+        m.aperture_x100 = r.U16();
+        out = m;
+        break;
+    }
     case MsgType::Start:
         out = Start{};
         break;
@@ -246,6 +267,17 @@ std::optional<Message> DecodePayload(uint8_t type, std::span<const uint8_t> payl
         m.actual_bitrate_kbps = r.U32();
         m.actual_fps_x100 = r.U16();
         if (r.Remaining() >= 1) m.camera_id = r.U8();  // optional trailing field
+        out = m;
+        break;
+    }
+    case MsgType::Cinematic: {
+        Cinematic m;
+        m.supported = r.U8();
+        m.enabled = r.U8();
+        m.min_aperture_x100 = r.U16();
+        m.max_aperture_x100 = r.U16();
+        m.default_aperture_x100 = r.U16();
+        m.current_aperture_x100 = r.U16();
         out = m;
         break;
     }
@@ -311,9 +343,9 @@ StreamParser::Result StreamParser::Next(Message& out) {
 
 const char* TypeName(const Message& msg) {
     static constexpr const char* kNames[] = {
-        "Hello",       "Caps",       "SetCamera", "SetFormat", "Start", "Stop",  "RequestKeyframe",
-        "SetOptions", "SetQuality", "VideoConfig", "VideoFrame", "Heartbeat", "Status", "Error", "WifiPair",
-        "WifiPaired", "Unknown"};
+        "Hello",       "Caps",       "SetCamera", "SetFormat", "Start",     "Stop",    "RequestKeyframe",
+        "SetOptions",  "SetQuality", "SetCinematic", "VideoConfig", "VideoFrame", "Heartbeat", "Status",
+        "Cinematic",   "Error",      "WifiPair", "WifiPaired", "Unknown"};
     return kNames[msg.index()];
 }
 

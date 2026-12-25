@@ -43,9 +43,18 @@ struct Snapshot {
     bool status_card = false;  // show the status card instead of black while not live
     proto::Quality quality = proto::Quality::Auto;
     uint32_t width = 0, height = 0, fps = 0;  // format being streamed (0 when idle)
+    uint32_t bitrate_kbps = 0;                 // measured receive bitrate (0 when idle)
     int thermal = -1;   // iPhone thermal state 0 nominal .. 3 critical, -1 unknown
     int battery = -1;   // iPhone battery percent, -1 unknown
     bool charging = false;
+    // Cinematic Video (depth of field): support for the selected lens, the user's choice, and the
+    // aperture range reported by the phone. Apertures are f-numbers × 100 (280 = f/2.8).
+    bool cinematic_supported = false;
+    bool cinematic_enabled = false;
+    uint16_t cinematic_min_aperture_x100 = 0;
+    uint16_t cinematic_max_aperture_x100 = 0;
+    uint16_t cinematic_default_aperture_x100 = 0;
+    uint16_t cinematic_aperture_x100 = 0;  // aperture in effect (0 = not active / unknown)
     std::string transport;     // "usb" or "wifi" while connected, empty otherwise
     std::string wifi_phone;    // name of the most recently paired Wi-Fi phone, empty if none
     std::string wifi_address;  // its manual address, else the address it reported over USB

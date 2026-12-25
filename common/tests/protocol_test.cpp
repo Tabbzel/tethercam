@@ -47,7 +47,7 @@ Message DecodeOne(const std::vector<uint8_t>& frame) {
 
 }  // namespace
 
-TEST(Protocol, VectorsFileHasAllTypes) { EXPECT_EQ(LoadVectors().size(), 20u); }
+TEST(Protocol, VectorsFileHasAllTypes) { EXPECT_EQ(LoadVectors().size(), 22u); }
 
 TEST(Protocol, EveryVectorRoundTrips) {
     for (const auto& [name, bytes] : LoadVectors()) {
@@ -100,6 +100,18 @@ TEST(Protocol, VectorsDecodeToExpectedValues) {
     EXPECT_EQ(paired.name, "I");
     EXPECT_EQ(paired.port, kWifiPort);
     EXPECT_EQ(paired.address, "10.1");
+
+    auto sc = std::get<SetCinematic>(DecodeOne(v["set_cinematic"]));
+    EXPECT_EQ(sc.enabled, 1);
+    EXPECT_EQ(sc.aperture_x100, 300);
+
+    auto cn = std::get<Cinematic>(DecodeOne(v["cinematic"]));
+    EXPECT_EQ(cn.supported, 1);
+    EXPECT_EQ(cn.enabled, 1);
+    EXPECT_EQ(cn.min_aperture_x100, 200);
+    EXPECT_EQ(cn.max_aperture_x100, 1600);
+    EXPECT_EQ(cn.default_aperture_x100, 280);
+    EXPECT_EQ(cn.current_aperture_x100, 280);
 }
 
 TEST(Protocol, ParserHandlesByteAtATimeDelivery) {
@@ -180,7 +192,7 @@ TEST(Protocol, FuzzRandomPayloadsNeverCrash) {
     for (int i = 0; i < 20000; ++i) {
         std::vector<uint8_t> payload(rng() % 64);
         for (auto& b : payload) b = uint8_t(rng());
-        const uint8_t types[] = {0x01, 0x02, 0x10, 0x11, 0x15, 0x16, 0x20, 0x21, 0x30, 0x31, 0x7F};
+        const uint8_t types[] = {0x01, 0x02, 0x10, 0x11, 0x15, 0x16, 0x17, 0x20, 0x21, 0x30, 0x31, 0x32, 0x7F};
         (void)DecodePayload(types[rng() % std::size(types)], payload);
     }
     for (int i = 0; i < 2000; ++i) {

@@ -49,6 +49,9 @@ public:
     void SetRotation(uint16_t degrees);
     void SetStatusCard(bool on);
     void SetQuality(proto::Quality quality);
+    // Cinematic Video (depth of field): on/off and simulated aperture (f-number × 100).
+    void SetCinematic(bool on);
+    void SetCinematicAperture(uint16_t aperture_x100);
     // Forgets every Wi-Fi pairing; the next USB connection pairs again if Wireless is on.
     void ForgetWifi();
     // Address ("host[:port]") to try first for the paired phone; empty clears it.
@@ -60,7 +63,7 @@ public:
     // The preview window counts as a consumer: while it's open the phone streams even if no app
     // has the virtual camera open.
     void SetPreview(bool active) { preview_active_ = active; }
-    // Copies the latest preview frame (at most 1280x720) if it's newer than `seq`. Thread-safe.
+    // Copies the latest preview frame (at most 1920x1080) if it's newer than `seq`. Thread-safe.
     bool CopyPreview(image::Nv12Frame& out, uint64_t& seq) const;
 
 private:
@@ -95,7 +98,8 @@ private:
     std::atomic<bool> options_dirty_{false};
     std::atomic<bool> camera_dirty_{false};
     std::atomic<bool> quality_dirty_{false};
-    std::atomic<bool> mirror_dirty_{false};  // a PC mirror change the phone hasn't been sent yet
+    std::atomic<bool> cinematic_dirty_{false};  // a PC Cinematic change the phone hasn't been sent yet
+    std::atomic<bool> mirror_dirty_{false};     // a PC mirror change the phone hasn't been sent yet
 
     wifi::PairingStore pairing_;                  // guarded by mu_
     std::unique_ptr<wifi::Discovery> discovery_;  // started once a phone is paired

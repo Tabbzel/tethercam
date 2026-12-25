@@ -69,8 +69,15 @@ proto::Caps MakeCaps(uint32_t max_w, uint32_t max_h) {
     for (const auto& f : all)
         if (f.width <= max_w && f.height <= max_h) cam.formats.push_back(f);
     caps.cameras.push_back(cam);
+    // A second back lens so hosts can exercise the lens selector (iPhone 15 has ultra wide + wide).
+    proto::Camera ultra = cam;
+    ultra.camera_id = 1;
+    ultra.position = proto::Position::Back;
+    ultra.lens = proto::Lens::UltraWide;
+    ultra.label = "Fake Ultra Wide";
+    caps.cameras.push_back(ultra);
     proto::Camera front = cam;
-    front.camera_id = 1;
+    front.camera_id = 2;
     front.position = proto::Position::Front;
     front.lens = proto::Lens::Front;
     front.label = "Fake Front Camera";

@@ -51,7 +51,7 @@ void ScaleLetterbox(const Nv12View& src, Nv12Frame& dst, bool mirror = false);
 // Converts a top-down BGRA image to NV12 (dst size already set to the same dimensions).
 void BgraToNv12(const uint8_t* bgra, uint32_t pitch, Nv12Frame& dst);
 
-// Moving colour bars with a frame-number ticker, for fakephone and tests.
+// Neutral monochrome simulator picture (a soft grey gradient with a moving light band).
 void TestPattern(Nv12Frame& f, uint64_t frame_number);
 
 // Converts NV12 to top-down 32-bit BGRA (alpha 255), BT.601 limited range.

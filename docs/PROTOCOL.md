@@ -40,10 +40,12 @@ The payload follows the header directly.
 | 0x14 | `RequestKeyframe` | host → device | Ask for an IDR frame as soon as possible |
 | 0x15 | `SetOptions` | host → device | Mirror, rotation, preview dimming |
 | 0x16 | `SetQuality` | both | Synchronize the saved capture-quality preference |
+| 0x17 | `SetCinematic` | host → device | Turn Cinematic Video on/off and set its simulated aperture |
 | 0x20 | `VideoConfig` | device → host | Codec parameters (SPS/PPS) for the frames that follow |
 | 0x21 | `VideoFrame` | device → host | One encoded access unit |
 | 0x30 | `Heartbeat` | both | Liveness, every 1 s |
 | 0x31 | `Status` | device → host | Thermal state, battery, actual bitrate |
+| 0x32 | `Cinematic` | device → host | Cinematic Video capability, aperture range and state |
 | 0x40 | `WifiPair` | host → device, USB only | Hand over the Wi-Fi pairing key (M11) |
 | 0x41 | `WifiPaired` | device → host, USB only | Pairing result and the phone's Wi-Fi address (M11) |
 | 0x7F | `Error` | both | Report a problem |
@@ -131,6 +133,41 @@ Also sent device → host (app 0.1.17+) so the mirror choice is shared: after `H
 the phone has a saved choice, and whenever mirror is toggled on the phone. The host takes only `mirror`
 (it ignores `rotation` and `dim_preview` from the device), unless its own mirror change hasn't reached the
 phone yet (the same rule as `SetQuality`). Hosts send `SetOptions` only after `Caps`. Older hosts ignore it.
+
+### 0x17 SetCinematic / 0x32 Cinematic (Cinematic Video)
+
+Cinematic Video is Apple's shallow depth-of-field effect with automatic subject tracking (the Camera
+app's Cinematic mode; AVFoundation `isCinematicVideoCaptureEnabled`, iOS 26+). With the `AVCaptureVideoDataOutput`
+the host already uses, the bokeh is baked into the delivered frames, so no new video path is needed.
+The phone reports support on the selected lens and the host requests it; when enabled the phone uses a
+Cinematic-capable format (4K or 1080p, 30 fps) and caps the frame rate at 30. Focus stays on the phone's
+automatic subject tracking (`continuousAutoFocus`, which Cinematic forces).
+
+`SetCinematic` (host → device):
+
+| Field | Type | Notes |
+|---|---|---|
+| `enabled` | u8 | 0/1 |
+| `aperture_x100` | u16 | Simulated aperture as f-number × 100 (280 = f/2.8); 0 = format default |
+
+Changing either field restarts capture so the new Cinematic configuration takes effect; the host gets a
+fresh `VideoConfig` and `Cinematic` state afterwards. Older devices ignore the message.
+
+`Cinematic` (device → host), sent after `Caps` and whenever the lens or Cinematic state changes:
+
+| Field | Type | Notes |
+|---|---|---|
+| `supported` | u8 | 1 = the selected lens can capture Cinematic video |
+| `enabled` | u8 | 1 = Cinematic video capture is on right now |
+| `min_aperture_x100` | u16 | Smallest f-number (widest aperture, strongest bokeh), 0 when unsupported |
+| `max_aperture_x100` | u16 | Largest f-number (weakest bokeh), 0 when unsupported |
+| `default_aperture_x100` | u16 | Format default f-number × 100 |
+| `current_aperture_x100` | u16 | Aperture in effect, 0 when not enabled |
+
+The host keeps its saved Cinematic choice, sends `SetCinematic` after `Caps` when that choice hasn't
+reached the phone yet (the same rule as `SetQuality`), and otherwise adopts the state the phone reports.
+When Cinematic is on, the host asks for at most 30 fps; the phone may answer with a different Cinematic
+format (for example 1080p30 for a 720p request), which the host learns from `VideoConfig`.
 
 ### 0x20 VideoConfig
 

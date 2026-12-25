@@ -36,7 +36,7 @@ final class WireTests: XCTestCase {
 
     func testAllVectorsRoundTrip() throws {
         let v = try vectors()
-        XCTAssertEqual(v.count, 20)
+        XCTAssertEqual(v.count, 22)
         for (name, bytes) in v {
             let m = try decodeOne(bytes)
             XCTAssertEqual(m.encoded(), bytes, name)
@@ -63,6 +63,15 @@ final class WireTests: XCTestCase {
         XCTAssertEqual(phone, "I")
         XCTAssertEqual(port, Wire.wifiPort)
         XCTAssertEqual(address, "10.1")
+        guard case let .setCinematic(enabled, aperture) = try decodeOne(v["set_cinematic"]!) else { return XCTFail() }
+        XCTAssertTrue(enabled)
+        XCTAssertEqual(aperture, 300)
+        guard case let .cinematic(supported, on, minAp, maxAp, defaultAp, currentAp) = try decodeOne(v["cinematic"]!) else {
+            return XCTFail()
+        }
+        XCTAssertTrue(supported)
+        XCTAssertTrue(on)
+        XCTAssertEqual([minAp, maxAp, defaultAp, currentAp], [200, 1600, 280, 280])
     }
 
     func testQualityPresetsAndValidation() throws {

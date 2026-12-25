@@ -23,10 +23,12 @@ enum MessageType: UInt8 {
     case requestKeyframe = 0x14
     case setOptions = 0x15
     case setQuality = 0x16
+    case setCinematic = 0x17
     case videoConfig = 0x20
     case videoFrame = 0x21
     case heartbeat = 0x30
     case status = 0x31
+    case cinematic = 0x32
     case wifiPair = 0x40    // host -> device, over USB only
     case wifiPaired = 0x41  // device -> host, over USB only
     case error = 0x7F
@@ -98,10 +100,15 @@ enum Message: Equatable, Sendable {
     case requestKeyframe
     case setOptions(mirror: Bool, rotation: UInt16, dimPreview: Bool)
     case setQuality(CaptureQuality)
+    /// Cinematic Video (iOS 26+): depth-of-field effect on/off and simulated aperture (f-number × 100, 0 = default).
+    case setCinematic(enabled: Bool, apertureX100: UInt16)
     case videoConfig(codec: UInt8, width: UInt16, height: UInt16, fps: UInt16, parameterSets: Data)
     case videoFrame(ptsUs: UInt64, keyframe: Bool, data: Data)
     case heartbeat(sendTimeUs: UInt64)
     case status(thermal: UInt8, battery: UInt8, charging: Bool, bitrateKbps: UInt32, fpsX100: UInt16, cameraId: UInt8)
+    /// Cinematic Video state for the selected lens; apertures are f-numbers × 100.
+    case cinematic(supported: Bool, enabled: Bool, minApertureX100: UInt16, maxApertureX100: UInt16,
+                   defaultApertureX100: UInt16, currentApertureX100: UInt16)
     case error(code: UInt16, message: String)
     /// The host's key for later Wi-Fi sessions (16-byte host ID, 32-byte key).
     case wifiPair(hostId: Data, key: Data, name: String)
@@ -184,10 +191,12 @@ extension Message {
         case .requestKeyframe: return MessageType.requestKeyframe.rawValue
         case .setOptions: return MessageType.setOptions.rawValue
         case .setQuality: return MessageType.setQuality.rawValue
+        case .setCinematic: return MessageType.setCinematic.rawValue
         case .videoConfig: return MessageType.videoConfig.rawValue
         case .videoFrame: return MessageType.videoFrame.rawValue
         case .heartbeat: return MessageType.heartbeat.rawValue
         case .status: return MessageType.status.rawValue
+        case .cinematic: return MessageType.cinematic.rawValue
         case .error: return MessageType.error.rawValue
         case .wifiPair: return MessageType.wifiPair.rawValue
         case .wifiPaired: return MessageType.wifiPaired.rawValue
@@ -214,6 +223,8 @@ extension Message {
             p.u8(id)
         case let .setQuality(quality):
             p.u8(quality.rawValue)
+        case let .setCinematic(enabled, aperture):
+            p.u8(enabled ? 1 : 0); p.u16(aperture)
         case let .setFormat(w, h, fps, codec, bitrate):
             p.u16(w); p.u16(h); p.u16(fps); p.u8(codec); p.u32(bitrate)
         case .start, .stop, .requestKeyframe, .unknown:
@@ -228,6 +239,9 @@ extension Message {
             p.u64(t)
         case let .status(thermal, battery, charging, bitrate, fps, camera):
             p.u8(thermal); p.u8(battery); p.u8(charging ? 1 : 0); p.u32(bitrate); p.u16(fps); p.u8(camera)
+        case let .cinematic(supported, enabled, minAperture, maxAperture, defaultAperture, currentAperture):
+            p.u8(supported ? 1 : 0); p.u8(enabled ? 1 : 0)
+            p.u16(minAperture); p.u16(maxAperture); p.u16(defaultAperture); p.u16(currentAperture)
         case let .error(code, message):
             p.u16(code); p.str(message)
         case let .wifiPair(hostId, key, name):
@@ -284,6 +298,9 @@ extension Message {
             // A preset this build doesn't know (from a newer peer) is ignored, not fatal.
             guard let quality = CaptureQuality(rawValue: raw) else { return .unknown(type: type) }
             msg = .setQuality(quality)
+        case .setCinematic:
+            let enabled = r.u8() != 0
+            msg = .setCinematic(enabled: enabled, apertureX100: r.u16())
         case .setFormat:
             msg = .setFormat(width: r.u16(), height: r.u16(), fps: r.u16(), codec: r.u8(), bitrateKbps: r.u32())
         case .start: msg = .start
@@ -305,6 +322,11 @@ extension Message {
             let thermal = r.u8(), battery = r.u8(), charging = r.u8() != 0, bitrate = r.u32(), fps = r.u16()
             let camera: UInt8 = r.remaining >= 1 ? r.u8() : 255  // optional trailing field
             msg = .status(thermal: thermal, battery: battery, charging: charging, bitrateKbps: bitrate, fpsX100: fps, cameraId: camera)
+        case .cinematic:
+            let supported = r.u8() != 0, enabled = r.u8() != 0
+            let minAperture = r.u16(), maxAperture = r.u16(), defaultAperture = r.u16(), currentAperture = r.u16()
+            msg = .cinematic(supported: supported, enabled: enabled, minApertureX100: minAperture, maxApertureX100: maxAperture,
+                             defaultApertureX100: defaultAperture, currentApertureX100: currentAperture)
         case .error:
             msg = .error(code: r.u16(), message: r.str())
         case .wifiPair:

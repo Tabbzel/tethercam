@@ -1,6 +1,7 @@
 #include "tethercam/image.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <thread>
@@ -126,30 +127,26 @@ void BgraToNv12(const uint8_t* bgra, uint32_t pitch, Nv12Frame& dst) {
 }
 
 void TestPattern(Nv12Frame& f, uint64_t n) {
-    // 75% SMPTE-like bars in Y'CbCr: white, yellow, cyan, green, magenta, red, blue, black.
-    static constexpr uint8_t kBars[8][3] = {{180, 128, 128}, {162, 44, 142}, {131, 156, 44}, {112, 72, 58},
-                                             {84, 184, 198},  {65, 100, 212}, {35, 212, 114}, {16, 128, 128}};
+    // Simulator picture: a soft grey gradient with one wide light band sweeping across it.
+    // Deliberately neutral and monochrome; there are no colour bars or test-card graphics.
     const uint32_t w = f.width, h = f.height;
-    const uint32_t shift = static_cast<uint32_t>((n * 4) % w);
+    const float phase = float(n % 240) / 240.0f;
+    const float center = -0.18f * float(w) + 1.36f * float(w) * phase;
+    const float band_w = std::max(8.0f, 0.13f * float(w));
+    std::vector<uint8_t> col(w);
+    for (uint32_t x = 0; x < w; ++x) {
+        const float dx = (float(x) - center) / band_w;
+        const float band = std::exp(-dx * dx);
+        const float edge = 0.5f - 0.5f * std::cos(6.2831853f * float(x) / float(w));
+        col[x] = static_cast<uint8_t>(std::clamp(36.0f + 22.0f * edge + 150.0f * band, 16.0f, 235.0f));
+    }
     for (uint32_t y = 0; y < h; ++y) {
+        const float shade = 0.64f + 0.36f * std::sin(3.14159265f * float(y) / float(h));
         uint8_t* row = f.Y() + size_t(y) * w;
-        for (uint32_t x = 0; x < w; ++x) row[x] = kBars[((x + shift) % w) * 8 / w][0];
+        for (uint32_t x = 0; x < w; ++x)
+            row[x] = static_cast<uint8_t>(std::clamp(float(col[x]) * shade, 16.0f, 235.0f));
     }
-    for (uint32_t y = 0; y < h / 2; ++y) {
-        uint8_t* row = f.UV() + size_t(y) * w;
-        for (uint32_t x = 0; x < w / 2; ++x) {
-            const auto& bar = kBars[((2 * x + shift) % w) * 8 / w];
-            row[2 * x] = bar[1];
-            row[2 * x + 1] = bar[2];
-        }
-    }
-    // Binary frame counter: 16 squares along the bottom edge, white = 1.
-    const uint32_t sq = std::max(8u, w / 40);
-    for (uint32_t bit = 0; bit < 16; ++bit) {
-        const uint8_t v = (n >> bit) & 1 ? 235 : 16;
-        for (uint32_t y = h - 2 * sq; y < h - sq; ++y)
-            std::memset(f.Y() + size_t(y) * w + sq + bit * sq * 2, v, sq);
-    }
+    std::memset(f.UV(), 128, size_t(w) * h / 2);
 }
 
 void Nv12ToBgra(const Nv12View& f, uint8_t* bgra, uint32_t pitch) {

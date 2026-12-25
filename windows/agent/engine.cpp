@@ -115,6 +115,10 @@ void Engine::Start(std::function<void()> on_change) {
         const int quality = std::atoi(ReadSetting(L"Quality").c_str());
         snap_.quality = quality >= 0 && quality <= 4 ? proto::Quality(quality) : proto::Quality::Auto;
         quality_dirty_ = ReadSetting(L"QualityPending") == "1";
+        snap_.cinematic_enabled = ReadSetting(L"Cinematic") == "1";
+        const int aperture = std::atoi(ReadSetting(L"CinematicAperture").c_str());
+        snap_.cinematic_aperture_x100 = aperture > 0 && aperture <= 0xFFFF ? uint16_t(aperture) : 0;
+        cinematic_dirty_ = ReadSetting(L"CinematicPending") == "1";
         mirror_dirty_ = ReadSetting(L"MirrorPending") == "1";
         options_dirty_ = mirror_dirty_.load();
         const std::string path = !opt_.pairing_file.empty() ? opt_.pairing_file
@@ -236,6 +240,32 @@ void Engine::SetStatusCard(bool on) {
         snap_.status_card = on;
     }
     WriteSetting(L"StatusCard", on ? "1" : "0");
+    Notify();
+}
+
+void Engine::SetCinematic(bool on) {
+    {
+        std::lock_guard lock(mu_);
+        snap_.cinematic_enabled = on;
+    }
+    WriteSetting(L"Cinematic", on ? "1" : "0");
+    WriteSetting(L"CinematicPending", "1");
+    cinematic_dirty_ = true;
+    camera_dirty_ = true;  // auto quality switches to 4K30 for Cinematic; the lens setup is re-sent
+    Notify();
+}
+
+void Engine::SetCinematicAperture(uint16_t aperture_x100) {
+    {
+        std::lock_guard lock(mu_);
+        if (snap_.cinematic_min_aperture_x100 && snap_.cinematic_max_aperture_x100 > snap_.cinematic_min_aperture_x100)
+            aperture_x100 = std::clamp(aperture_x100, snap_.cinematic_min_aperture_x100, snap_.cinematic_max_aperture_x100);
+        if (aperture_x100 == 0) return;
+        snap_.cinematic_aperture_x100 = aperture_x100;
+    }
+    WriteSetting(L"CinematicAperture", std::to_string(aperture_x100));
+    WriteSetting(L"CinematicPending", "1");
+    cinematic_dirty_ = true;
     Notify();
 }
 
@@ -406,6 +436,10 @@ void Engine::Run() {
                 snap_.cameras.clear();
                 snap_.device_name.clear();
                 snap_.transport.clear();
+                snap_.cinematic_supported = false;
+                snap_.cinematic_enabled = false;
+                snap_.cinematic_min_aperture_x100 = snap_.cinematic_max_aperture_x100 = 0;
+                snap_.cinematic_default_aperture_x100 = snap_.cinematic_aperture_x100 = 0;
             }
             Notify();
             continue;
@@ -499,6 +533,11 @@ void Engine::RunSession(Link& link) {
         MediaFormat chosen;
         const Snapshot s = Get();
         MediaFormat request = QualityFormat(s.quality, want);
+        // Cinematic Video: 4K30 when the quality is Auto, and never more than 30 fps.
+        if (s.cinematic_enabled && s.cinematic_supported) {
+            if (s.quality == proto::Quality::Auto) request = {3840, 2160, 30};
+            request.fps = std::min<uint32_t>(request.fps, 30);
+        }
         // Over Wi-Fi, Auto stays at 1080p (R11); an explicit preset is honoured.
         if (wifi && s.quality == proto::Quality::Auto && request.height > 1080)
             request = {1920, 1080, std::min<uint32_t>(request.fps, 60)};
@@ -580,6 +619,9 @@ void Engine::RunSession(Link& link) {
                 {
                     std::lock_guard lock(mu_);
                     snap_.cameras = caps->cameras;
+                    // The phone announces Cinematic support for the selected lens in its own message.
+                    snap_.cinematic_supported = false;
+                    snap_.cinematic_aperture_x100 = 0;
                     // Restore the lens the user picked last time (by label: ids are per connection).
                     snap_.selected_camera = -1;
                     for (const auto& c : caps->cameras)
@@ -613,11 +655,22 @@ void Engine::RunSession(Link& link) {
                 au.insert(au.end(), vf->data.begin(), vf->data.end());
                 const bool ok = decoder.Decode(au, int64_t(vf->pts_us * 10), [&](const media::DecodedFrame& f, int64_t) {
                     if (preview_active_) {
-                        // Keep a small copy for the preview window, at the source's aspect ratio.
+                        // Keep a preview copy at the source's aspect ratio, fitted into 1920x1080 so a
+                        // 1080p source is shown 1:1 and a 4K source is still sharp without a 4K CPU convert.
                         const image::Nv12View v = f.View();
                         if (v.y) {
-                            uint32_t pw = std::min<uint32_t>(1280, v.width) & ~1u;
-                            uint32_t ph = static_cast<uint32_t>(uint64_t(pw) * v.height / v.width) & ~1u;
+                            uint32_t pw = v.width, ph = v.height;
+                            if (pw > 1920 || ph > 1080) {
+                                if (uint64_t(v.width) * 1080 > uint64_t(v.height) * 1920) {
+                                    pw = 1920;
+                                    ph = static_cast<uint32_t>(uint64_t(1920) * v.height / v.width);
+                                } else {
+                                    ph = 1080;
+                                    pw = static_cast<uint32_t>(uint64_t(1080) * v.width / v.height);
+                                }
+                            }
+                            pw &= ~1u;
+                            ph &= ~1u;
                             std::lock_guard lock(preview_mu_);
                             if (preview_.width != pw || preview_.height != ph) preview_.Resize(pw, ph);
                             image::ScaleLetterbox(v, preview_);
@@ -699,6 +752,34 @@ void Engine::RunSession(Link& link) {
                 if (wp->status != proto::WifiPairStatus::Paired) log::Info("Wireless is off on the iPhone; not paired for Wi-Fi");
                 else if (changed) log::Info("paired with {} for Wi-Fi ({}:{})", wp->name, wp->address, wp->port);
                 if (changed) Notify();
+            } else if (auto cn = std::get_if<proto::Cinematic>(&m)) {
+                bool changed = false;
+                {
+                    std::lock_guard lock(mu_);
+                    const bool supported = cn->supported != 0 && cn->min_aperture_x100 > 0 &&
+                                           cn->max_aperture_x100 > cn->min_aperture_x100;
+                    changed = snap_.cinematic_supported != supported;
+                    snap_.cinematic_supported = supported;
+                    snap_.cinematic_min_aperture_x100 = supported ? cn->min_aperture_x100 : 0;
+                    snap_.cinematic_max_aperture_x100 = supported ? cn->max_aperture_x100 : 0;
+                    snap_.cinematic_default_aperture_x100 = supported ? cn->default_aperture_x100 : 0;
+                    // A local PC choice that hasn't reached the phone yet wins, like quality and mirror.
+                    if (!cinematic_dirty_) {
+                        const bool enabled = supported && cn->enabled != 0;
+                        if (snap_.cinematic_enabled != enabled) {
+                            snap_.cinematic_enabled = enabled;
+                            WriteSetting(L"Cinematic", enabled ? "1" : "0");
+                            changed = true;
+                        }
+                        const uint16_t aperture = supported ? cn->current_aperture_x100 : 0;
+                        if (aperture && snap_.cinematic_aperture_x100 != aperture) {
+                            snap_.cinematic_aperture_x100 = aperture;
+                            WriteSetting(L"CinematicAperture", std::to_string(aperture));
+                            changed = true;
+                        }
+                    }
+                }
+                if (changed) Notify();
             } else if (auto e = std::get_if<proto::Error>(&m)) {
                 log::Warn("device error {}: {}", unsigned(e->code), e->message);
                 if (e->code == proto::ErrorCode::CameraUnavailable || e->code == proto::ErrorCode::ThermalShutdown) {
@@ -759,6 +840,11 @@ void Engine::RunSession(Link& link) {
                 }
             }
         }
+        if (have_caps && cinematic_dirty_.exchange(false)) {
+            const Snapshot s = Get();
+            if (send(proto::SetCinematic{uint8_t(s.cinematic_enabled), s.cinematic_aperture_x100}))
+                WriteSetting(L"CinematicPending", "0");
+        }
         // After Caps: by then the phone has announced its saved mirror, so we never send a stale one.
         if (have_caps && options_dirty_.exchange(false)) {
             Snapshot s = Get();
@@ -789,6 +875,7 @@ void Engine::RunSession(Link& link) {
                 snap_.width = live ? device_format.width : 0;
                 snap_.height = live ? device_format.height : 0;
                 snap_.fps = live ? static_cast<uint32_t>(window_frames / dt + 0.5) : 0;
+                snap_.bitrate_kbps = live ? static_cast<uint32_t>(window_bytes * 8 / dt / 1000.0 + 0.5) : 0;
             }
             SetStatus(st, detail);
             window_start = now;

@@ -30,10 +30,12 @@ enum class MsgType : uint8_t {
     RequestKeyframe = 0x14,
     SetOptions = 0x15,
     SetQuality = 0x16,
+    SetCinematic = 0x17,
     VideoConfig = 0x20,
     VideoFrame = 0x21,
     Heartbeat = 0x30,
     Status = 0x31,
+    Cinematic = 0x32,
     WifiPair = 0x40,    // host -> device, over USB only
     WifiPaired = 0x41,  // device -> host, over USB only
     Error = 0x7F,
@@ -162,8 +164,25 @@ struct Unknown {
 enum class Quality : uint8_t { Auto = 0, HD30 = 1, HD60 = 2, UHD30 = 3, UHD60 = 4 };
 struct SetQuality { Quality quality = Quality::Auto; };
 
+// Cinematic Video (iOS 26+): shallow depth of field with automatic subject tracking and a simulated
+// aperture. Aperture values are f-numbers × 100 (280 = f/2.8).
+struct SetCinematic {
+    uint8_t enabled = 0;
+    uint16_t aperture_x100 = 0;  // 0 = use the format's default aperture
+};
+
+struct Cinematic {
+    uint8_t supported = 0;  // the selected lens can capture Cinematic video
+    uint8_t enabled = 0;    // Cinematic video capture is on right now
+    uint16_t min_aperture_x100 = 0;
+    uint16_t max_aperture_x100 = 0;
+    uint16_t default_aperture_x100 = 0;
+    uint16_t current_aperture_x100 = 0;
+};
+
 using Message = std::variant<Hello, Caps, SetCamera, SetFormat, Start, Stop, RequestKeyframe, SetOptions, SetQuality,
-                             VideoConfig, VideoFrame, Heartbeat, Status, Error, WifiPair, WifiPaired, Unknown>;
+                             SetCinematic, VideoConfig, VideoFrame, Heartbeat, Status, Cinematic, Error, WifiPair,
+                             WifiPaired, Unknown>;
 
 // Serializes a full frame (header + payload).
 std::vector<uint8_t> Encode(const Message& msg);

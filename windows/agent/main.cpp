@@ -1,9 +1,10 @@
 // tethercam-agent: user-session tray app. Owns the USB session, decoding and the shared-memory
 // writer that feeds the virtual camera (docs/DESIGN.md).
 //
-//   tethercam-agent                    run the tray agent
+//   tethercam-agent                    run the tray agent and open the preview window
+//   tethercam-agent --tray-only        run in the tray only (used by the sign-in entry)
 //   tethercam-agent --console          run with a console log (no tray)
-//   tethercam-agent --preview          open the preview window at startup
+//   tethercam-agent --preview          open the preview window at startup (kept for compatibility)
 //   tethercam-agent --tcp HOST:PORT    use plain TCP to a simulated device (fakephone); pairs like USB
 //   tethercam-agent --wifi HOST[:PORT] connect over Wi-Fi to the paired phone at this address
 //   tethercam-agent --pairing-file P   Wi-Fi pairing file (default %LOCALAPPDATA%\Tethercam\pairing.bin)
@@ -23,6 +24,7 @@
 
 #include "engine.h"
 #include "install.h"
+#include "preview.h"
 #include "tethercam/status_server.h"
 #include "tethercam/log.h"
 #include "tethercam/media.h"
@@ -76,13 +78,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    bool console = false, preview = false, install = false, uninstall = false, per_user = false, session_camera = false;
+    bool console = false, preview = false, tray_only = false, install = false, uninstall = false, per_user = false,
+         session_camera = false;
     agent::Engine::Options options;
     std::wstring dll = agent::DefaultDllPath();
     for (int i = 1; i < argc; ++i) {
         std::wstring a = argv[i];
         if (a == L"--console") console = true;
         else if (a == L"--preview") preview = true;
+        else if (a == L"--tray-only") tray_only = true;
         else if (a == L"--install") install = true;
         else if (a == L"--uninstall") uninstall = true;
         else if (a == L"--user") per_user = true;
@@ -107,7 +111,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
     HANDLE single = CreateMutexW(nullptr, TRUE, L"Local\\Tethercam.Agent");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        // A second launch from the Start menu or a shortcut opens the running app's window.
+        if (!console)
+            if (HWND existing = FindWindowW(L"TethercamMonoPreview", nullptr))
+                PostMessageW(existing, agent::PreviewWindow::kShowMessage, 0, 0);
         if (console) AttachConsoleIfAny(false), std::fprintf(stderr, "Tethercam agent is already running.\n");
+        if (single) CloseHandle(single);
         return 0;
     }
 
@@ -140,7 +149,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             tray.PostRefresh();
             status.Broadcast();
         });
-        if (preview) tray.ShowPreview();
+        if (!tray_only || preview) tray.ShowPreview();
         result = tray.Run();
     }
     engine.StopThread();

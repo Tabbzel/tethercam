@@ -33,6 +33,15 @@ final class Session: @unchecked Sendable {
     }
     private static let mirrorKey = "mirror"
     private static let dimKey = "dimPreview"
+    // Cinematic Video (iOS 26+): the host turns it on and sets the simulated aperture (f-number).
+    private static let cinematicKey = "cinematicEnabled"
+    private static let cinematicApertureKey = "cinematicAperture"
+    private var cinematicWanted = UserDefaults.standard.bool(forKey: Session.cinematicKey) {
+        didSet { UserDefaults.standard.set(cinematicWanted, forKey: Session.cinematicKey) }
+    }
+    private var cinematicAperture = Float(UserDefaults.standard.double(forKey: Session.cinematicApertureKey)) {
+        didSet { UserDefaults.standard.set(Double(cinematicAperture), forKey: Session.cinematicApertureKey) }
+    }
     /// Last mirror choice, made on the phone or the PC; nil until there is one (the PC's applies).
     private var savedMirror: Bool? = UserDefaults.standard.object(forKey: Session.mirrorKey) as? Bool
     private var mirror = UserDefaults.standard.bool(forKey: Session.mirrorKey) {
@@ -212,7 +221,22 @@ final class Session: @unchecked Sendable {
         encoding = false
         let formats = camera.cameras.first(where: { $0.id == cameraId })?.formats ?? camera.cameras.first?.formats ?? []
         guard let f = formats.first(where: { $0.width <= 1920 && $0.height <= 1080 }) ?? formats.last else { return }
-        camera.start(cameraId: cameraId, width: f.width, height: f.height, fps: min(30, f.maxFps)) { _ in }
+        camera.start(cameraId: cameraId, width: f.width, height: f.height, fps: min(30, f.maxFps),
+                     cinematic: cinematicWanted, aperture: cinematicAperture) { [weak self] _ in
+            guard let self else { return }
+            self.queue.async { self.reportCinematic() }
+        }
+    }
+
+    /// Sends the Cinematic Video state of the selected lens to the host (call on `queue`).
+    private func reportCinematic() {
+        guard server.isConnected else { return }
+        func x100(_ f: Float) -> UInt16 { f > 0 ? UInt16(clamping: Int((f * 100).rounded())) : 0 }
+        send(.cinematic(supported: camera.cinematicSupported, enabled: camera.cinematicActive,
+                        minApertureX100: x100(camera.cinematicMinAperture),
+                        maxApertureX100: x100(camera.cinematicMaxAperture),
+                        defaultApertureX100: x100(camera.cinematicDefaultAperture),
+                        currentApertureX100: x100(camera.cinematicAperture)))
     }
 
     // MARK: Connection
@@ -228,6 +252,7 @@ final class Session: @unchecked Sendable {
         send(.setQuality(quality))
         if let m = savedMirror { send(.setOptions(mirror: m, rotation: rotation, dimPreview: false)) }
         send(.caps(cameras: camera.cameras, codecs: 1))
+        reportCinematic()
         let transport = server.isWifi ? "Wi-Fi" : "USB"
         update { $0.connected = true; $0.message = "Connected"; $0.transport = transport }
     }
@@ -275,6 +300,12 @@ final class Session: @unchecked Sendable {
                 send(.wifiPaired(status: 1, deviceId: pairings.deviceId, name: UIDevice.current.name, port: Wire.wifiPort,
                                  address: ""))
             }
+        case let .setCinematic(enabled, apertureX100):
+            // Restart capture so the phone applies the new Cinematic setup; the result is reported
+            // back in a Cinematic message (the lens may not support it, or the format may differ).
+            cinematicWanted = enabled
+            if apertureX100 > 0 { cinematicAperture = Float(apertureX100) / 100 }
+            if streaming { applyCapture() } else { startPreview() }
         case let .setFormat(w, h, fps, _, bitrate):
             format = (w, h, max(1, fps))
             requestedBitrate = bitrate
@@ -322,13 +353,15 @@ final class Session: @unchecked Sendable {
         let f = effectiveFormat()
         encoder.configure(fps: f.fps, bitrateKbps: f.bitrateKbps)
         configSent = false
-        camera.start(cameraId: cameraId, width: format.width, height: format.height, fps: UInt16(f.fps)) { [weak self] ok in
+        camera.start(cameraId: cameraId, width: format.width, height: format.height, fps: UInt16(f.fps),
+                     cinematic: cinematicWanted, aperture: cinematicAperture) { [weak self] ok in
             guard let self else { return }
             self.queue.async {
                 guard generation == self.captureGeneration, self.streaming, !self.paused else { return }
                 if ok {
                     self.encoding = self.streaming
                     self.update { $0.streaming = true; $0.width = Int(self.format.width); $0.height = Int(self.format.height); $0.message = "Streaming" }
+                    self.reportCinematic()
                 } else {
                     self.reportError(.invalidFormat, "cannot capture \(self.format.width)x\(self.format.height) @ \(self.format.fps)")
                 }

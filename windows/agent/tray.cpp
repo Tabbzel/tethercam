@@ -119,7 +119,8 @@ private:
     }
 };
 
-// The app icon with a small status badge in the bottom-right corner (grey / amber / green / red).
+// The app icon with a small greyscale status badge in the bottom-right corner:
+// dark grey = no phone, mid grey = needs attention, light grey = connected, white = live.
 HICON MakeBadgedIcon(HINSTANCE instance, COLORREF badge) {
     const int size = GetSystemMetrics(SM_CXSMICON);
     HICON app = static_cast<HICON>(LoadImageW(instance, MAKEINTRESOURCEW(1), IMAGE_ICON, size, size, LR_DEFAULTCOLOR));
@@ -182,13 +183,23 @@ HICON MakeBadgedIcon(HINSTANCE instance, COLORREF badge) {
 
 const wchar_t* StatusText(shm::AgentStatus s) {
     switch (s) {
-    case shm::AgentStatus::NoDevice: return L"Waiting for iPhone";
-    case shm::AgentStatus::AppNotOpen: return L"Open Tethercam on your iPhone";
-    case shm::AgentStatus::Connected: return L"Connected";
-    case shm::AgentStatus::Streaming: return L"Streaming";
-    case shm::AgentStatus::PausedOnPhone: return L"Paused on iPhone";
-    case shm::AgentStatus::NoUsbmuxd: return L"Install Apple Devices (Microsoft Store)";
-    default: return L"Starting";
+    case shm::AgentStatus::NoDevice: return L"Ожидание iPhone";
+    case shm::AgentStatus::AppNotOpen: return L"Откройте Tethercam на iPhone";
+    case shm::AgentStatus::Connected: return L"Подключено";
+    case shm::AgentStatus::Streaming: return L"Трансляция";
+    case shm::AgentStatus::PausedOnPhone: return L"Пауза на iPhone";
+    case shm::AgentStatus::NoUsbmuxd: return L"Установите Apple Devices";
+    default: return L"Запуск";
+    }
+}
+
+std::wstring QualityMenuText(int index) {
+    switch (index) {
+    case 1: return L"1080p / 30 fps";
+    case 2: return L"1080p / 60 fps";
+    case 3: return L"4K / 30 fps";
+    case 4: return L"4K / 60 fps";
+    default: return L"Авто (по запросу приложения)";
     }
 }
 
@@ -196,16 +207,16 @@ const wchar_t* StatusText(shm::AgentStatus s) {
 
 Tray::Tray(HINSTANCE instance, Engine& engine, std::wstring log_dir)
     : instance_(instance), engine_(engine), log_dir_(std::move(log_dir)) {
-    icons_[0] = MakeBadgedIcon(instance, RGB(142, 142, 147));  // no device
-    icons_[1] = MakeBadgedIcon(instance, RGB(255, 159, 10));   // app not open / paused
-    icons_[2] = MakeBadgedIcon(instance, RGB(48, 209, 88));    // connected
-    icons_[3] = MakeBadgedIcon(instance, RGB(255, 59, 48));    // live (like the LIVE chip)
+    icons_[0] = MakeBadgedIcon(instance, RGB(104, 104, 104));  // no device
+    icons_[1] = MakeBadgedIcon(instance, RGB(166, 166, 166));  // app not open / paused / driver
+    icons_[2] = MakeBadgedIcon(instance, RGB(214, 214, 214));  // connected
+    icons_[3] = MakeBadgedIcon(instance, RGB(255, 255, 255));  // live
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = WndProc;
     wc.hInstance = instance;
     wc.lpszClassName = L"TethercamTray";
     RegisterClassExW(&wc);
-    hwnd_ = CreateWindowExW(0, wc.lpszClassName, L"Tethercam", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, instance, this);
+    hwnd_ = CreateWindowExW(0, wc.lpszClassName, L"Tethercam Mono", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, instance, this);
     taskbar_created_ = RegisterWindowMessageW(L"TaskbarCreated");
     Refresh();
 }
@@ -252,7 +263,7 @@ void Tray::Refresh() {
     nid.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE;
     nid.uCallbackMessage = kTrayMessage;
     nid.hIcon = IconFor(s.status);
-    std::wstring tip = std::wstring(L"Tethercam: ") + StatusText(s.status);
+    std::wstring tip = std::wstring(L"Tethercam Mono: ") + StatusText(s.status);
     if (s.transport == "wifi") tip += L" (Wi-Fi)";
     if (!s.detail.empty()) tip += L"\n" + Widen(s.detail);
     wcsncpy_s(nid.szTip, tip.c_str(), _TRUNCATE);
@@ -268,7 +279,7 @@ void Tray::ShowMenu() {
     if (s.transport == "wifi") status += L" (Wi-Fi)";
     else if (s.transport == "usb") status += L" (USB)";
     AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, status.c_str());
-    AppendMenuW(menu, MF_STRING, kPreview, L"Open Tethercam");
+    AppendMenuW(menu, MF_STRING, kPreview, L"Открыть Tethercam");
     SetMenuDefaultItem(menu, kPreview, FALSE);
     if (!s.detail.empty()) AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, Widen(s.detail).c_str());
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -286,36 +297,35 @@ void Tray::ShowMenu() {
     for (UINT i = 0; i <= 4; ++i) {
         const auto q = proto::Quality(i);
         const bool supported = !selected || SupportsQuality(selected->formats, q);
-        const auto label = i == 0 ? L"Auto (match video app)" : Widen(QualityLabel(q));
         AppendMenuW(quality, MF_STRING | (s.quality == q ? MF_CHECKED : 0) | (supported ? 0 : MF_GRAYED),
-                    kQualityBase + i, label.c_str());
+                    kQualityBase + i, QualityMenuText(int(i)).c_str());
     }
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(quality), L"Capture quality");
-    AppendMenuW(menu, MF_STRING | (s.mirror ? MF_CHECKED : 0), kMirror, L"Mirror");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(quality), L"Качество захвата");
+    AppendMenuW(menu, MF_STRING | (s.mirror ? MF_CHECKED : 0), kMirror, L"Зеркало");
     HMENU rotate = CreatePopupMenu();
     const std::pair<UINT, uint16_t> rotations[] = {
         {kRotate0, uint16_t(0)}, {kRotate90, uint16_t(90)}, {kRotate180, uint16_t(180)}, {kRotate270, uint16_t(270)}};
     for (auto [id, deg] : rotations)
         AppendMenuW(rotate, MF_STRING | (s.rotation == deg ? MF_CHECKED : 0), id, std::format(L"{}°", deg).c_str());
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(rotate), L"Rotate");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(rotate), L"Поворот");
     HMENU wireless = CreatePopupMenu();
     if (s.wifi_phone.empty()) {
-        AppendMenuW(wireless, MF_STRING | MF_GRAYED, 0, L"Not paired");
-        AppendMenuW(wireless, MF_STRING | MF_GRAYED, 0, L"Turn on Wireless in the iPhone app, then connect by USB once");
+        AppendMenuW(wireless, MF_STRING | MF_GRAYED, 0, L"Не сопряжено");
+        AppendMenuW(wireless, MF_STRING | MF_GRAYED, 0, L"Включите Wireless в приложении на iPhone и один раз подключите его по USB");
     } else {
-        AppendMenuW(wireless, MF_STRING | MF_GRAYED, 0, (L"Paired: " + Widen(s.wifi_phone)).c_str());
-        const std::wstring addr = s.wifi_address.empty() ? L"found automatically" : Widen(s.wifi_address);
-        AppendMenuW(wireless, MF_STRING, kWifiAddress, (L"Address: " + addr + L"\u2026").c_str());
-        AppendMenuW(wireless, MF_STRING, kWifiForget, L"Forget Wi-Fi pairing");
+        AppendMenuW(wireless, MF_STRING | MF_GRAYED, 0, (L"Сопряжено: " + Widen(s.wifi_phone)).c_str());
+        const std::wstring addr = s.wifi_address.empty() ? L"находится автоматически" : Widen(s.wifi_address);
+        AppendMenuW(wireless, MF_STRING, kWifiAddress, (L"Адрес: " + addr + L"\u2026").c_str());
+        AppendMenuW(wireless, MF_STRING, kWifiForget, L"Забыть Wi-Fi сопряжение");
     }
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(wireless), L"Wireless");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(wireless), L"Беспроводной режим");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING | (s.status_card ? MF_CHECKED : 0), kStatusCard,
-                L"Show status card while the camera is offline");
-    AppendMenuW(menu, MF_STRING, kOpenLogs, L"Open log folder");
-    const std::wstring about = L"Tethercam " + Widen(std::string(Version())) + L" (GPL-3.0)";
+                L"Показывать статус-карточку, когда камера не работает");
+    AppendMenuW(menu, MF_STRING, kOpenLogs, L"Открыть папку логов");
+    const std::wstring about = L"Tethercam Mono " + Widen(std::string(Version())) + L" (GPL-3.0)";
     AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, about.c_str());
-    AppendMenuW(menu, MF_STRING, kQuit, L"Quit");
+    AppendMenuW(menu, MF_STRING, kQuit, L"Выход");
 
     POINT pt;
     GetCursorPos(&pt);
@@ -330,8 +340,8 @@ void Tray::ShowMenu() {
     else if (cmd == kWifiForget) engine_.ForgetWifi();
     else if (cmd == kWifiAddress) {
         std::wstring value = Widen(s.wifi_address);
-        if (TextPrompt::Ask(nullptr, L"Tethercam Wi-Fi address",
-                            L"iPhone address (host or IP, optional :port). Leave empty to find it automatically.", value))
+        if (TextPrompt::Ask(nullptr, L"Tethercam Mono — адрес по Wi-Fi",
+                            L"Адрес iPhone (имя или IP, порт через :). Пусто — искать автоматически.", value))
             engine_.SetWifiAddress(Narrow(value));
     }
     else if (cmd >= kRotate0 && cmd <= kRotate270) engine_.SetRotation(uint16_t((cmd - kRotate0) * 90));
