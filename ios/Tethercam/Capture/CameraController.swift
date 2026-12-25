@@ -368,17 +368,15 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
                 input.simulatedAperture = applied
                 // The virtual camera's zoom factor is relative to its widest lens (the ultra-wide),
                 // so convert the camera-app factor and stay inside the Cinematic zoom range.
-                if let format {
-                    let lo = max(CGFloat(1), format.videoMinZoomFactorForCinematicVideo)
-                    let hi = format.videoMaxZoomFactorForCinematicVideo
-                    var target = zoom * Self.widestZoomBase(of: device)
-                    if hi >= lo { target = min(max(target, lo), hi) }
-                    do {
-                        try device.lockForConfiguration()
-                        device.videoZoomFactor = target
-                        device.unlockForConfiguration()
-                    } catch {}
-                }
+                let lo = max(CGFloat(1), format.videoMinZoomFactorForCinematicVideo)
+                let hi = format.videoMaxZoomFactorForCinematicVideo
+                var target = zoom * Self.widestZoomBase(of: device)
+                if hi >= lo { target = min(max(target, lo), hi) }
+                do {
+                    try device.lockForConfiguration()
+                    device.videoZoomFactor = target
+                    device.unlockForConfiguration()
+                } catch {}
             } else if input.isCinematicVideoCaptureEnabled {
                 session.beginConfiguration()
                 input.isCinematicVideoCaptureEnabled = false
