@@ -7,7 +7,7 @@
 ## Что уже готово
 
 - `dist/TethercamMono-0.1.21-x64.msi` — установщик для Windows 11 x64 (нужны права администратора один раз).
-- `dist/iphone/Tethercam-unsigned.ipa` — приложение‑компаньон для iPhone (Tethercam 0.1.19, без подписи). Режим «Кино» требует сборки iPhone 0.1.21 — она появится после сборки iOS‑части.
+- `dist/iphone/Tethercam-unsigned.ipa` — приложение‑компаньон для iPhone (Tethercam 0.1.21, без подписи; режим «Кино» работает на iOS 26+).
 - Установщик ставит приложение в `Program Files`, добавляет ярлык **Tethercam Mono** на рабочий стол и в меню «Пуск», автозапуск в трее и виртуальную камеру **Tethercam (Windows Virtual Camera)**.
 
 ## Что нужно
@@ -18,7 +18,7 @@
 | Драйвер Apple | Apple Devices из Microsoft Store (или iTunes). Нужен только для USB‑связи с iPhone |
 | iPhone | iPhone 15 с iOS 16 или новее |
 | Кабель | Кабель USB‑C, который передаёт данные (не только зарядку) |
-| Приложение на iPhone | Tethercam 0.1.19: установить через AltStore или Sideloadly (см. ниже) |
+| Приложение на iPhone | Tethercam 0.1.21: установить через AltStore или Sideloadly (см. ниже) |
 |  |  |
 
 На этом компьютере служба **Apple Mobile Device Service** уже запущена, USB‑мост Apple работает. Если на другом ПК приложение покажет «Установите Apple Devices», нажмите белую кнопку в окне — откроется Microsoft Store.
@@ -86,6 +86,7 @@ Tethercam для iPhone нет в App Store, поэтому его нужно п
 - Проверено, что при 1080p60 приходит 60–61 FPS, а при 4K30 — кадры 3840×2160.
 - MSI установлен на этом ПК: приложение лежит в `Program Files\Tethercam Mono`, есть ярлык в «Пуске» и автозагрузка, виртуальная камера зарегистрирована. `vcamcheck` видит 10 форматов и читает кадры 1920×1080@30 с симулятора через виртуальную камеру (30.1 FPS, без пропусков).
 - Реальный iPhone определяется по USB (`tcprobe list` показывает 1 устройство), и окно показывает шаг «Откройте Tethercam на iPhone». Живое видео с реального iPhone здесь не проверено: приложение‑компаньон на телефоне не было запущено.
+- Приложение iPhone 0.1.21 собрано в GitHub Actions (macOS): юнит‑тесты (`WireTests` и др.) на симуляторе прошли, неподписанный IPA собран. Протокол проверен общими golden‑векторами. Живой режим «Кино» на реальном iPhone здесь не проверен: нужна установка IPA на телефон.
 
 ## Если что‑то не работает
 
@@ -134,6 +135,6 @@ build\vs2026-x64\agent\Release\tethercam-agent.exe --tcp 127.0.0.1:5321 --pairin
 
 ## Лицензия и происхождение
 
-Проект распространяется по лицензии **GPL‑3.0** (см. `LICENSE`). Основа: Tethercam, автор kshitizwagle, коммит `534c7a21efc07ad66834837ae50f93f056fac778` (<https://github.com/kshitizwagle/tethercam>). Приложение для iPhone в `dist/iphone/Tethercam-unsigned.ipa` — официальная неподписанная сборка Tethercam 0.1.19 из того же проекта. Подробности изменений — в `NOTICE.md`.
+Проект распространяется по лицензии **GPL‑3.0** (см. `LICENSE`). Основа: Tethercam, автор kshitizwagle, коммит `534c7a21efc07ad66834837ae50f93f056fac778` (<https://github.com/kshitizwagle/tethercam>). Приложение для iPhone в `dist/iphone/Tethercam-unsigned.ipa` — неподписанная сборка Tethercam 0.1.21 из исходников этого проекта (ветка `cinematic` в форке <https://github.com/Tabbzel/tethercam>, собрана в GitHub Actions). Подробности изменений — в `NOTICE.md`.
 
 iPhone — товарный знак Apple Inc. Проект не связан с Apple.
