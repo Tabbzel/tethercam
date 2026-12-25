@@ -1,0 +1,68 @@
+name: ios-ipa
+
+# Fork-only helper: builds the unsigned IPA on an explicitly pinned macOS image
+# (macos-latest jobs stayed queued without a runner). Same steps as ios.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App version (MARKETING_VERSION)"
+        default: "0.1.21"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Xcode and SDKs
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcodebuild -showsdks
+          ls -d /Applications/Xcode*.app || true
+      - name: Select Xcode with the iOS 26 SDK
+        run: |
+          if ! xcodebuild -showsdks | grep -q "iphoneos26"; then
+            candidate=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+            if [ -n "$candidate" ]; then sudo xcode-select -s "$candidate"; fi
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: ios
+        run: xcodegen
+      - name: Test (simulator)
+        working-directory: ios
+        run: >
+          xcodebuild -project Tethercam.xcodeproj -scheme Tethercam
+          -destination "platform=iOS Simulator,name=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')"
+          CODE_SIGNING_ALLOWED=NO test
+      - name: Build unsigned IPA for sideloading
+        working-directory: ios
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          xcodebuild -project Tethercam.xcodeproj -scheme Tethercam -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          rm -rf Payload && mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Tethercam.app Payload/
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+            '<plist version="1.0"><dict/></plist>' > adhoc.entitlements
+          codesign --force --sign - --entitlements adhoc.entitlements --timestamp=none Payload/Tethercam.app
+          codesign -d --entitlements :- Payload/Tethercam.app
+          zip -qry Tethercam-unsigned.ipa Payload
+          ls -l Tethercam-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tethercam-ios
+          path: ios/Tethercam-unsigned.ipa
