@@ -5,7 +5,7 @@ Tethercam Mono is a modified edition of **Tethercam**:
 - Upstream: <https://github.com/kshitizwagle/tethercam> (releases are also published under <https://github.com/duhbinci/tethercam>)
 - Upstream commit used as the base: `534c7a21efc07ad66834837ae50f93f056fac778` (v0.1.19-era tree)
 - License: GNU General Public License v3.0 (see `LICENSE`)
-- iPhone companion binary: `dist/iphone/Tethercam-unsigned.ipa` is an unsigned build of this edition's iOS sources (0.1.24, with Cinematic Video), built with Xcode in GitHub Actions from the fork <https://github.com/Tabbzel/tethercam> (branch `cinematic`). Source changes for 0.1.25 remove PiP; the IPA has not yet been rebuilt.
+- iPhone companion binary: `dist/iphone/Tethercam-unsigned.ipa` is an unsigned build of this edition's iOS sources (0.1.25, with Cinematic Video and background capture without PiP), built with Xcode in GitHub Actions from the fork <https://github.com/Tabbzel/tethercam> (branch `cinematic`).
 
 The original Tethercam is an independent, clean-room project built on public Apple and Microsoft APIs. This edition is not affiliated with Apple, Reincubate (Camo), or the upstream authors.
 
@@ -20,7 +20,7 @@ The original Tethercam is an independent, clean-room project built on public App
 - `image::TestPattern` (simulator only) changed from colour bars to a neutral monochrome moving light band.
 - `fakephone` advertises a second back lens so the lens selector can be exercised without a phone.
 - Cinematic Video (iOS 26+): `SetCinematic` (0x17) / `Cinematic` (0x32) protocol messages, a «КИНО» toggle with an aperture slider in the PC preview (`windows/agent/preview.cpp`), and `AVCaptureDeviceInput.isCinematicVideoCaptureEnabled` / `simulatedAperture` in the iPhone app (`ios/Tethercam/Capture/CameraController.swift`, `Net/Session.swift`). The back virtual camera (Triple/Dual Wide) and the front TrueDepth camera provide the Cinematic formats, as Apple documents; frames arrive with the bokeh baked in. The device sends the aperture range even while Cinematic is off, and the host trusts the device's support flag, so the «КИНО» toggle appears before Cinematic is enabled.
-- Background streaming (0.1.25 source change): removed the PiP controller and kept `AVCaptureSession.isMultitaskingCameraAccessEnabled`, `UIBackgroundModes` = `audio` + `voip`, and silent audio keep-alive (`ios/Tethercam/Capture/BackgroundKeepAlive.swift`). Intended to stream without a floating preview on iOS 18+; not yet verified on a real iPhone.
+- Background streaming (0.1.25): removed the PiP controller and kept `AVCaptureSession.isMultitaskingCameraAccessEnabled`, `UIBackgroundModes` = `audio` + `voip`, and silent audio keep-alive (`ios/Tethercam/Capture/BackgroundKeepAlive.swift`). The IPA has no PiP symbols; streaming without a floating preview on iOS 18+ is not yet verified on a real iPhone.
 - README, dist packaging and dev helper scripts for this edition.
 
 All upstream source files remain under GPL-3.0. The full corresponding source for this edition is this workspace; the IPA is accompanied by its upstream source in `ios/`.
