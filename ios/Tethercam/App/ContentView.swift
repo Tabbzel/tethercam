@@ -35,7 +35,7 @@ struct ContentView: View {
             topBar
             qualityMenu
             ZStack(alignment: .bottom) {
-                CameraPreview(session: model.session.camera.session)
+                CameraPreview(renderer: model.session.preview)
                     .overlay(Color.black.opacity(model.dimmed ? 1 : 0))
                     .animation(.easeOut(duration: 0.25), value: model.dimmed)
                     .clipped()
@@ -297,20 +297,17 @@ private struct Shutter: View {
     }
 }
 
-/// Live camera preview backed by AVCaptureVideoPreviewLayer (fills its area, like the Camera app).
+/// Live camera preview backed by AVSampleBufferDisplayLayer (fills its area, like the Camera app).
+/// The same layer feeds Picture in Picture, so the stream keeps running in the background.
 struct CameraPreview: UIViewRepresentable {
-    let session: AVCaptureSession
+    let renderer: VideoPreviewRenderer
 
-    final class PreviewView: UIView {
-        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
-        var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
-    }
+    final class PreviewView: UIView {}
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
         view.backgroundColor = .black
-        view.previewLayer.session = session
-        view.previewLayer.videoGravity = .resizeAspectFill
+        renderer.attach(to: view.layer)
         return view
     }
 

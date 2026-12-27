@@ -18,6 +18,9 @@ final class Session: @unchecked Sendable {
     }
 
     let camera = CameraController()
+    /// The on-screen preview and Picture in Picture layer.
+    let preview = VideoPreviewRenderer()
+    private let keepAlive = BackgroundKeepAlive()
     private let queue = DispatchQueue(label: "tethercam.session")
     private lazy var server = Server(queue: queue)
     private let encoder = H264Encoder()
@@ -95,7 +98,9 @@ final class Session: @unchecked Sendable {
 
     init() {
         camera.onFrame = { [weak self] buffer in
-            guard let self, self.encoding else { return }
+            guard let self else { return }
+            self.preview.display(buffer)
+            guard self.encoding else { return }
             self.encoder.encode(buffer)
         }
         encoder.onOutput = { [weak self] out in self?.queue.async { self?.send(frame: out) } }
@@ -117,20 +122,20 @@ final class Session: @unchecked Sendable {
             server.start()
             server.setWifi(enabled: wireless)
             startTimers()
+            keepAlive.start()  // silent audio: keeps the app running after the user leaves it
             startPreview()
         }
         let center = NotificationCenter.default
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
-            self?.queue.async { self?.setPaused(true) }
+            self?.queue.async { self?.enteredBackground() }
         }
         center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { [weak self] _ in
-            self?.queue.async {
-                self?.server.relisten()  // the listening socket may not have survived suspension
-                self?.setPaused(false)
-            }
+            self?.queue.async { self?.returnedToForeground() }
         }
-        center.addObserver(forName: .AVCaptureSessionWasInterrupted, object: camera.session, queue: nil) { [weak self] _ in
-            self?.queue.async { self?.setPaused(true) }
+        center.addObserver(forName: .AVCaptureSessionWasInterrupted, object: camera.session, queue: nil) { [weak self] note in
+            let reason = (note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int)
+                .flatMap(AVCaptureSession.InterruptionReason.init(rawValue:))
+            self?.queue.async { self?.interrupted(reason) }
         }
         center.addObserver(forName: .AVCaptureSessionInterruptionEnded, object: camera.session, queue: nil) { [weak self] _ in
             self?.queue.async { self?.setPaused(false) }
@@ -379,11 +384,36 @@ final class Session: @unchecked Sendable {
         update { $0.streaming = false; $0.fps = 0; $0.mbps = 0; $0.message = $0.connected ? "Connected" : "Waiting for PC" }
     }
 
+    /// The user left the app. iOS 18+ keeps capture running while the preview is in Picture in
+    /// Picture; older iOS versions pause until the app is back on screen.
+    private func enteredBackground() {
+        guard !camera.backgroundCaptureEnabled else { return }
+        setPaused(true)
+    }
+
+    private func returnedToForeground() {
+        server.relisten()  // the listening socket may not have survived suspension
+        if paused {
+            setPaused(false)
+        } else if streaming {
+            camera.resume()
+            applyCapture()
+        } else {
+            camera.resume()
+            startPreview()
+        }
+    }
+
+    private func interrupted(_ reason: AVCaptureSession.InterruptionReason?) {
+        if let reason { NSLog("[tethercam] capture interrupted (reason \(reason.rawValue))") }
+        setPaused(true)
+    }
+
     private func setPaused(_ p: Bool) {
         guard paused != p else { return }
         paused = p
         if p {
-            send(.error(code: ErrorCode.cameraUnavailable.rawValue, message: "Tethercam is in the background or the iPhone is locked"))
+            send(.error(code: ErrorCode.cameraUnavailable.rawValue, message: "Tethercam is paused (Picture in Picture closed, app closed, or iPhone locked)"))
             update { $0.message = "Paused" }
         } else if streaming {
             camera.resume()
