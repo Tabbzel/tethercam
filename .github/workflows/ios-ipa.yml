@@ -2,7 +2,7 @@ name: ios-ipa
 
 # Fork-only helper: builds the unsigned IPA on several macOS images at once because
 # GitHub-hosted macOS runners are often not acquired (15-minute queue, then cancelled).
-# Same build steps as ios.yml (re-trigger comment; 0.1.24, second try).
+# Same build steps as ios.yml (re-trigger comment; 0.1.24, third try).
 
 on:
   push:
