@@ -2,7 +2,7 @@ name: ios-ipa
 
 # Fork-only helper: builds the unsigned IPA on several macOS images at once because
 # GitHub-hosted macOS runners are often not acquired (15-minute queue, then cancelled).
-# Same build steps as ios.yml (re-trigger comment; 0.1.24, third try).
+# Same build steps as ios.yml (re-trigger comment; 0.1.25, no PiP).
 
 on:
   push:
@@ -13,7 +13,7 @@ on:
     inputs:
       version:
         description: "App version (MARKETING_VERSION)"
-        default: "0.1.24"
+        default: "0.1.25"
         type: string
 
 permissions:
@@ -56,7 +56,7 @@ jobs:
       - name: Build unsigned IPA for sideloading
         working-directory: ios
         env:
-          VERSION: ${{ inputs.version || '0.1.24' }}
+          VERSION: ${{ inputs.version || '0.1.25' }}
         run: |
           xcodebuild -project Tethercam.xcodeproj -scheme Tethercam -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build \
