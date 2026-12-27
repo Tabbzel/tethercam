@@ -302,7 +302,12 @@ private struct Shutter: View {
 struct CameraPreview: UIViewRepresentable {
     let renderer: VideoPreviewRenderer
 
-    final class PreviewView: UIView {}
+    final class PreviewView: UIView {
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            layer.sublayers?.forEach { $0.frame = bounds }
+        }
+    }
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()

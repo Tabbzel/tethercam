@@ -43,7 +43,7 @@ final class BackgroundKeepAlive {
         }
         do {
             try engine.start()
-            player.scheduleBuffer(buffer, at: nil, options: .loops)
+            player.scheduleBuffer(buffer, at: nil, options: .loops, completionHandler: nil)
             player.play()
             running = true
         } catch {
@@ -65,7 +65,7 @@ final class BackgroundKeepAlive {
         buffer.frameLength = frames
         if let channels = buffer.floatChannelData {
             for ch in 0..<Int(format.channelCount) {
-                channels[ch].update(repeating: 0, count: Int(frames))
+                for i in 0..<Int(frames) { channels[ch][i] = 0 }
             }
         }
         return buffer

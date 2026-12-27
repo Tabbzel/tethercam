@@ -26,7 +26,7 @@ final class VideoPreviewRenderer: NSObject, AVPictureInPictureControllerDelegate
         attached = true
         guard AVPictureInPictureController.isPictureInPictureSupported() else { return }
         let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: layer, playbackDelegate: self)
-        guard let controller = AVPictureInPictureController(contentSource: source) else { return }
+        let controller = AVPictureInPictureController(contentSource: source)
         controller.delegate = self
         // Swiping home shrinks the preview to the PiP window instead of stopping capture.
         controller.canStartPictureInPictureAutomaticallyFromInline = true
@@ -41,7 +41,7 @@ final class VideoPreviewRenderer: NSObject, AVPictureInPictureControllerDelegate
         if let attachments = CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: true) {
             let list = attachments as NSArray
             if let dict = list.firstObject as? NSMutableDictionary {
-                dict[kCMSampleAttachmentKey_DisplayImmediately as NSString] = kCFBooleanTrue
+                dict[kCMSampleAttachmentKey_DisplayImmediately as NSString] = true
             }
         }
         layer.enqueue(buffer)
