@@ -20,7 +20,6 @@ final class VideoPreviewRenderer: NSObject, AVPictureInPictureControllerDelegate
     /// Puts the layer into the preview view and prepares Picture in Picture. Main thread only.
     func attach(to host: CALayer) {
         layer.frame = host.bounds
-        layer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
         if layer.superlayer !== host { host.addSublayer(layer) }
         guard !attached else { return }
         attached = true
