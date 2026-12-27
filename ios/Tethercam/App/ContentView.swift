@@ -298,7 +298,6 @@ private struct Shutter: View {
 }
 
 /// Live camera preview backed by AVSampleBufferDisplayLayer (fills its area, like the Camera app).
-/// The same layer feeds Picture in Picture, so the stream keeps running in the background.
 struct CameraPreview: UIViewRepresentable {
     let renderer: VideoPreviewRenderer
 

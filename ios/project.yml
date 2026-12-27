@@ -37,8 +37,7 @@ targets:
         NSCameraUsageDescription: Tethercam streams your camera to your PC over the USB cable, or over Wi-Fi to PCs you paired.
         NSLocalNetworkUsageDescription: With Wireless on, Tethercam lets PCs you paired over USB find your iPhone and receive its camera over Wi-Fi.
         NSBonjourServices: [_tethercam._tcp]
-        # audio + voip: keep streaming and the camera alive when the user leaves the app
-        # (the preview shrinks to Picture in Picture on iOS 18 and later).
+        # audio + voip: support background camera streaming on iOS 18+ without showing a PiP window.
         UIBackgroundModes: [audio, voip]
         UILaunchScreen: {}
         UIRequiresFullScreen: true

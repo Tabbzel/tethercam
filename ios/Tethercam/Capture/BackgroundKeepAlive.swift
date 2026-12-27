@@ -1,7 +1,7 @@
 import AVFoundation
 
 /// Keeps the app running after the user leaves it: plays silence with the "audio" background mode
-/// so iOS does not suspend streaming and the camera while another app is on screen.
+/// so iOS can keep the stream active while another app is on screen.
 final class BackgroundKeepAlive {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()

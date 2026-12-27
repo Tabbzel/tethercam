@@ -18,7 +18,7 @@ final class Session: @unchecked Sendable {
     }
 
     let camera = CameraController()
-    /// The on-screen preview and Picture in Picture layer.
+    /// The on-screen camera preview.
     let preview = VideoPreviewRenderer()
     private let keepAlive = BackgroundKeepAlive()
     private let queue = DispatchQueue(label: "tethercam.session")
@@ -384,8 +384,8 @@ final class Session: @unchecked Sendable {
         update { $0.streaming = false; $0.fps = 0; $0.mbps = 0; $0.message = $0.connected ? "Connected" : "Waiting for PC" }
     }
 
-    /// The user left the app. iOS 18+ keeps capture running while the preview is in Picture in
-    /// Picture; older iOS versions pause until the app is back on screen.
+    /// The user left the app. Keep capture active when iOS supports multitasking camera access;
+    /// pause on older systems until the app returns to the foreground.
     private func enteredBackground() {
         guard !camera.backgroundCaptureEnabled else { return }
         setPaused(true)
@@ -413,7 +413,7 @@ final class Session: @unchecked Sendable {
         guard paused != p else { return }
         paused = p
         if p {
-            send(.error(code: ErrorCode.cameraUnavailable.rawValue, message: "Tethercam is paused (Picture in Picture closed, app closed, or iPhone locked)"))
+            send(.error(code: ErrorCode.cameraUnavailable.rawValue, message: "Tethercam is paused (app backgrounded or iPhone locked)"))
             update { $0.message = "Paused" }
         } else if streaming {
             camera.resume()
