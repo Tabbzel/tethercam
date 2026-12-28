@@ -143,6 +143,9 @@ final class Session: @unchecked Sendable {
         center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { [weak self] _ in
             self?.queue.async { self?.returnedToForeground() }
         }
+        center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in
+            self?.queue.async { self?.becameActive() }
+        }
         center.addObserver(forName: .AVCaptureSessionWasInterrupted, object: camera.session, queue: nil) { [weak self] note in
             let reason = (note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int)
                 .flatMap(AVCaptureSession.InterruptionReason.init(rawValue:))
@@ -426,6 +429,13 @@ final class Session: @unchecked Sendable {
         } else {
             camera.resume()
         }
+    }
+
+    /// The app is active again without having gone to the background (e.g. Control Center was
+    /// opened): remove the hidden PiP that leavingForeground started.
+    private func becameActive() {
+        guard !inBackground else { return }
+        DispatchQueue.main.async { [weak self] in self?.preview.stopPiP() }
     }
 
     private func interrupted(_ reason: AVCaptureSession.InterruptionReason?) {
