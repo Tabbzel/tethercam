@@ -7,7 +7,7 @@ import UIKit
 /// background while PiP is active, and at this size the PiP window is not visible.
 final class VideoPreviewRenderer: NSObject, AVPictureInPictureControllerDelegate, @unchecked Sendable {
     let layer = AVSampleBufferDisplayLayer()
-    private let pipLayer = AVSampleBufferDisplayLayer()
+    private let pipView = PiPDisplayView()
     private var pip: AVPictureInPictureController?
     private var pipContent: AVPictureInPictureVideoCallViewController?
     private var attached = false
@@ -23,13 +23,14 @@ final class VideoPreviewRenderer: NSObject, AVPictureInPictureControllerDelegate
         return _pipActive
     }
 
+    private var pipLayer: AVSampleBufferDisplayLayer {
+        pipView.layer as! AVSampleBufferDisplayLayer
+    }
+
     override init() {
         super.init()
         layer.videoGravity = .resizeAspectFill
         layer.backgroundColor = UIColor.black.cgColor
-        pipLayer.videoGravity = .resizeAspectFill
-        pipLayer.backgroundColor = UIColor.clear.cgColor
-        pipLayer.isOpaque = false
     }
 
     /// Puts the preview layer into its view and prepares the hidden background PiP.
@@ -54,9 +55,13 @@ final class VideoPreviewRenderer: NSObject, AVPictureInPictureControllerDelegate
         content.view.layer.backgroundColor = UIColor.clear.cgColor
         content.view.layer.isOpaque = false
         content.view.clipsToBounds = true
-        pipLayer.frame = content.view.bounds
-        pipLayer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
-        content.view.layer.addSublayer(pipLayer)
+        pipView.frame = content.view.bounds
+        pipView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        pipView.backgroundColor = .clear
+        pipView.isOpaque = false
+        pipView.isUserInteractionEnabled = false
+        pipLayer.videoGravity = .resizeAspectFill
+        content.view.addSubview(pipView)
         pipContent = content
 
         let source = AVPictureInPictureController.ContentSource(
@@ -102,7 +107,7 @@ final class VideoPreviewRenderer: NSObject, AVPictureInPictureControllerDelegate
         stateLock.lock()
         _pipActive = active
         stateLock.unlock()
-        let notify = { [weak self] in self?.onPiPChange?(active) }
+        let notify: () -> Void = { [weak self] in self?.onPiPChange?(active) }
         if Thread.isMainThread { notify() } else { DispatchQueue.main.async(execute: notify) }
     }
 
@@ -110,7 +115,7 @@ final class VideoPreviewRenderer: NSObject, AVPictureInPictureControllerDelegate
 
     func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         if let content = pipContent {
-            pipLayer.frame = content.view.bounds
+            pipView.frame = content.view.bounds
         }
         setPiPActive(true)
     }
@@ -129,4 +134,9 @@ final class VideoPreviewRenderer: NSObject, AVPictureInPictureControllerDelegate
                                     restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
         completionHandler(true)
     }
+}
+
+/// Hosts the PiP render layer; layout is handled by UIKit (CALayer.autoresizingMask is unavailable on iOS).
+private final class PiPDisplayView: UIView {
+    override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
 }
