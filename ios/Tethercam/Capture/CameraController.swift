@@ -34,7 +34,8 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private var orientationObserver: NSObjectProtocol?
 
     /// True when the system lets this app keep the camera while it is in the background
-    /// (iOS 18+ linked against the iOS 18 SDK with the VoIP background mode).
+    /// (iOS 18+ linked against the iOS 18 SDK with the VoIP background mode, while the hidden
+    /// background PiP is active).
     private(set) var backgroundCaptureEnabled = false
 
     /// Called on `videoQueue` for every captured frame.
@@ -45,8 +46,8 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
 
     override init() {
         super.init()
-        // iOS 18+: with UIBackgroundModes = voip the capture session may keep running while
-        // the app is not on screen, without showing a PiP window.
+        // iOS 18+: with UIBackgroundModes = voip the capture session can keep running in the
+        // background while a PiP window is active (the app uses a hidden 0.1 pt PiP).
         if session.isMultitaskingCameraAccessSupported {
             session.isMultitaskingCameraAccessEnabled = true
         }

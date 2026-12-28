@@ -18,6 +18,7 @@ final class H264Encoder: @unchecked Sendable {
     private var fps: Int32 = 30
     private var bitrateKbps: Int = 12000
     private var forceKeyframe = true
+    private var needsRestart = false
     private let lock = NSLock()
     var onOutput: ((Output) -> Void)?
     var onError: ((OSStatus) -> Void)?
@@ -49,6 +50,7 @@ final class H264Encoder: @unchecked Sendable {
         session = nil
         width = 0
         height = 0
+        needsRestart = false
     }
 
     func encode(_ sampleBuffer: CMSampleBuffer) {
@@ -56,6 +58,11 @@ final class H264Encoder: @unchecked Sendable {
         let w = Int32(CVPixelBufferGetWidth(pixelBuffer))
         let h = Int32(CVPixelBufferGetHeight(pixelBuffer))
         lock.lock()
+        if needsRestart {
+            lock.unlock()
+            invalidate()
+            lock.lock()
+        }
         if session == nil || w != width || h != height {
             lock.unlock()
             invalidate()
@@ -79,12 +86,22 @@ final class H264Encoder: @unchecked Sendable {
         ) { [weak self] status, _, buffer in
             guard let self else { return }
             guard status == noErr, let buffer else {
-                self.onError?(status)
+                self.failed(status)
                 return
             }
             self.handle(buffer)
         }
-        if status != noErr { onError?(status) }
+        if status != noErr { failed(status) }
+    }
+
+    /// A failed encoder session (for example after returning from the background) stays broken;
+    /// recreate it on the next frame instead of failing every frame.
+    private func failed(_ status: OSStatus) {
+        lock.lock()
+        let first = !needsRestart
+        needsRestart = true
+        lock.unlock()
+        if first { onError?(status) }
     }
 
     /// Low-latency rate control removes the encoder's pipelining. Up to 1440p that costs nothing, but at

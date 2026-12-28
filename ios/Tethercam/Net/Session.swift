@@ -59,6 +59,11 @@ final class Session: @unchecked Sendable {
     private var streaming = false
     private var paused = false
     private var thermalLimited = false
+    // Background streaming state (all on `queue`).
+    private var inBackground = false
+    private var pipActive = false
+    private var captureInterrupted = false
+    private var pauseGeneration = 0
 
     // Wi-Fi (M11): opt-in; PCs pair by handing over a key while connected by USB.
     let pairings = WifiPairings()
@@ -107,6 +112,9 @@ final class Session: @unchecked Sendable {
         encoder.onError = { [weak self] status in
             self?.queue.async { self?.reportError(.encoderFailure, "encoder error \(status)") }
         }
+        preview.onPiPChange = { [weak self] active in
+            self?.queue.async { self?.pipChanged(active) }
+        }
     }
 
     func start() {
@@ -126,6 +134,9 @@ final class Session: @unchecked Sendable {
             startPreview()
         }
         let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: nil) { [weak self] _ in
+            self?.queue.async { self?.leavingForeground() }
+        }
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
             self?.queue.async { self?.enteredBackground() }
         }
@@ -138,7 +149,7 @@ final class Session: @unchecked Sendable {
             self?.queue.async { self?.interrupted(reason) }
         }
         center.addObserver(forName: .AVCaptureSessionInterruptionEnded, object: camera.session, queue: nil) { [weak self] _ in
-            self?.queue.async { self?.setPaused(false) }
+            self?.queue.async { self?.interruptionEnded() }
         }
         center.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: nil) { [weak self] _ in
             self?.queue.async { self?.thermalChanged() }
@@ -384,29 +395,87 @@ final class Session: @unchecked Sendable {
         update { $0.streaming = false; $0.fps = 0; $0.mbps = 0; $0.message = $0.connected ? "Connected" : "Waiting for PC" }
     }
 
-    /// The user left the app. Keep capture active when iOS supports multitasking camera access;
-    /// pause on older systems until the app returns to the foreground.
+    /// The app is about to leave the foreground. Start the hidden PiP while iOS still allows it,
+    /// so the camera stays available in the background.
+    private func leavingForeground() {
+        guard streaming, camera.backgroundCaptureEnabled else { return }
+        DispatchQueue.main.async { [weak self] in self?.preview.startPiP() }
+    }
+
+    /// The user left the app. Without multitasking camera access the camera must pause. With it,
+    /// capture continues only while the hidden PiP is active; pause if the system interrupts us
+    /// and PiP does not start.
     private func enteredBackground() {
-        guard !camera.backgroundCaptureEnabled else { return }
-        setPaused(true)
+        inBackground = true
+        guard camera.backgroundCaptureEnabled else {
+            setPaused(true)
+            return
+        }
+        guard streaming else { return }
+        DispatchQueue.main.async { [weak self] in self?.preview.startPiP() }
+        scheduleBackgroundPause(after: 2.0)
     }
 
     private func returnedToForeground() {
+        inBackground = false
+        cancelBackgroundPause()
         server.relisten()  // the listening socket may not have survived suspension
+        DispatchQueue.main.async { [weak self] in self?.preview.stopPiP() }
         if paused {
             setPaused(false)
-        } else if streaming {
-            camera.resume()
-            applyCapture()
         } else {
             camera.resume()
-            startPreview()
         }
     }
 
     private func interrupted(_ reason: AVCaptureSession.InterruptionReason?) {
         if let reason { NSLog("[tethercam] capture interrupted (reason \(reason.rawValue))") }
-        setPaused(true)
+        captureInterrupted = true
+        // Going to the background is allowed while PiP starts; wait for it before pausing.
+        if reason == .videoDeviceNotAvailableInBackground, camera.backgroundCaptureEnabled, streaming {
+            scheduleBackgroundPause(after: 1.5)
+        } else {
+            setPaused(true)
+        }
+    }
+
+    private func interruptionEnded() {
+        captureInterrupted = false
+        cancelBackgroundPause()
+        setPaused(false)
+    }
+
+    private func pipChanged(_ active: Bool) {
+        pipActive = active
+        if active {
+            cancelBackgroundPause()
+            if paused {
+                setPaused(false)
+            } else {
+                camera.resume()
+            }
+        } else if inBackground {
+            if camera.backgroundCaptureEnabled {
+                scheduleBackgroundPause(after: 0.5)
+            } else {
+                setPaused(true)
+            }
+        }
+    }
+
+    /// Pauses after `delay` only if we are still backgrounded, interrupted, and without PiP.
+    private func scheduleBackgroundPause(after delay: TimeInterval) {
+        pauseGeneration += 1
+        let generation = pauseGeneration
+        queue.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.pauseGeneration == generation else { return }
+            guard self.inBackground, self.streaming, self.captureInterrupted, !self.pipActive else { return }
+            self.setPaused(true)
+        }
+    }
+
+    private func cancelBackgroundPause() {
+        pauseGeneration += 1
     }
 
     private func setPaused(_ p: Bool) {
@@ -415,12 +484,15 @@ final class Session: @unchecked Sendable {
         if p {
             send(.error(code: ErrorCode.cameraUnavailable.rawValue, message: "Tethercam is paused (app backgrounded or iPhone locked)"))
             update { $0.message = "Paused" }
-        } else if streaming {
-            camera.resume()
-            applyCapture()
         } else {
-            camera.resume()
-            startPreview()
+            captureInterrupted = false
+            if streaming {
+                camera.resume()
+                applyCapture()
+            } else {
+                camera.resume()
+                startPreview()
+            }
         }
     }
 

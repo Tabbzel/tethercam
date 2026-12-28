@@ -311,7 +311,7 @@ struct CameraPreview: UIViewRepresentable {
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
         view.backgroundColor = .black
-        renderer.attach(to: view.layer)
+        renderer.attach(to: view)
         return view
     }
 
